@@ -1,0 +1,3874 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ゲーム時刻表" />
+  <meta name="theme-color" content="#0d931f" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>CAST風 鉄道ゲーム電子時刻表</title>
+  <style>
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root {
+  --cast-green: #0d931f;
+  --cast-green-dark: #097316;
+  --cast-green-btn: #2ea129;
+  --cast-blue-badge: #008fd5;
+  --cast-train-blue: #16489a;
+  --cast-marker-blue: #0e6bd4;
+  --cast-red: #cc2222;
+  --cast-zebra: #d8e7f3;
+  --cast-header-gray: #575757;
+  --cast-border: #b8c0c8;
+  --cast-border-dark: #8f98a1;
+  --cast-tab-bg: #d4d4d4;
+  --cast-bottom: #242424;
+  --col-run: 38px;
+  --col-sta: minmax(86px, 1fr);
+  --col-arr: 55px;
+  --col-dep: 55px;
+  --col-trk: 27px;
+  --col-spd: 35px;
+  --col-note: 35px;
+  --col-mkr: 33px;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: #1a1a1a;
+  color: #111111;
+  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  touch-action: manipulation;
+}
+
+/* Prevent iOS Safari zoom on inputs */
+input[type="text"],
+input[type="number"],
+select,
+textarea {
+  font-size: 16px;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 540px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ---- Top Green Header ---- */
+.top-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--cast-green);
+  color: #ffffff;
+  padding: calc(env(safe-area-inset-top, 0px) + 5px) 8px 5px;
+  min-height: calc(env(safe-area-inset-top, 0px) + 40px);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--cast-green-dark);
+}
+
+.hdr-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.hdr-menu-btn:active {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.hdr-icon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.hdr-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  flex: 1;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hdr-badge {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 5px;
+  background: var(--cast-blue-badge);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 2px;
+  font-size: 16px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hdr-badge:active {
+  filter: brightness(0.9);
+}
+
+/* ---- Tab Bar ---- */
+.tab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #bdbdbd;
+  padding: 3px 3px 0;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  border: 1px solid #a8a8a8;
+  border-bottom: none;
+  background: linear-gradient(#e0e0e0, #cfcfcf);
+  color: #333333;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 4px;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: #ffffff;
+  color: #111111;
+  border-color: #a0a0a0;
+  position: relative;
+  z-index: 2;
+  padding-bottom: 7px;
+  margin-bottom: -1px;
+}
+
+/* ---- Panels ---- */
+.tab-panel {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.tab-panel.active {
+  display: flex;
+}
+
+/* ---- 2-Row Control Area ---- */
+.control-area {
+  background: #ffffff;
+  border-top: 1px solid #a0a0a0;
+  border-bottom: 1px solid #c6ccd2;
+  padding: 5px 5px 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clock-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.clock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.clock-dot.running {
+  background: var(--cast-green);
+  box-shadow: 0 0 0 2px rgba(13, 147, 31, 0.25);
+}
+
+.clock-dot.paused {
+  background: #9aa0a6;
+}
+
+.game-clock {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #111111;
+  background: #f4f6f8;
+  border: 1px solid #c0c6cc;
+  border-radius: 3px;
+  padding: 2px 4px;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.game-clock.running {
+  border-color: #7cc485;
+  background: #f1fbf2;
+}
+
+.btn-sync-origin {
+  background: #eef4fb;
+  color: #0e4a8f;
+  border: 1px solid #7ea6d6;
+  border-radius: 3px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 5px 4px;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.btn-sync-origin:active {
+  background: #d5e5f7;
+}
+
+.ctrl-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.btn-run-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid #1f7b1b;
+  border-radius: 4px;
+  background: linear-gradient(#42b83b, #289422);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 5px 5px;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-run-toggle.paused {
+  background: linear-gradient(#3f7fd1, #275ca6);
+  border-color: #1f4c89;
+}
+
+.btn-run-toggle:active {
+  filter: brightness(0.92);
+}
+
+.run-icon {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.btn-time-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: #f8f9fa;
+  color: #222222;
+  border: 1px solid #8b949e;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 4px 4px;
+  line-height: 1.1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-time-input:active {
+  background: #e5e9ed;
+}
+
+.mini-icon {
+  width: 13px;
+  height: 13px;
+  color: #0d931f;
+  flex-shrink: 0;
+}
+
+.btn-collapse-train {
+  width: 22px;
+  height: 25px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #f2f4f6;
+  border: 1px solid #b8c0c8;
+  border-radius: 3px;
+  color: #555555;
+  cursor: pointer;
+}
+
+.btn-collapse-train .chev-icon {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.18s ease;
+}
+
+.btn-collapse-train.collapsed .chev-icon {
+  transform: rotate(180deg);
+}
+
+/* Row 2: Nudge Buttons */
+.ctrl-row-2 {
+  justify-content: flex-start;
+  gap: 4px;
+}
+
+.nudge-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #666666;
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding-left: 1px;
+}
+
+.nudge-group {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  flex: 1;
+}
+
+.btn-nudge {
+  height: 28px;
+  padding: 0 2px;
+  background: #f3f4f6;
+  color: #333333;
+  border: 1px solid #b5bcc4;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-nudge.plus {
+  background: #eef6ef;
+  color: #12611b;
+  border-color: #93c499;
+}
+
+.btn-nudge:active {
+  background: #d8dee4;
+}
+
+.btn-nudge.plus:active {
+  background: #cfead2;
+}
+
+/* ---- Train Info Section ---- */
+.train-info-section {
+  background: #ffffff;
+  border-bottom: 1px solid #8a929a;
+  flex-shrink: 0;
+}
+
+.train-info-section.collapsed {
+  display: none;
+}
+
+.ti-header-row,
+.ti-val-row {
+  display: grid;
+  grid-template-columns: 44% 16% 20% 20%;
+}
+
+.ti-th {
+  background: #e9ecef;
+  color: #4a4a4a;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: center;
+  padding: 2px 2px;
+  border-right: 1px solid #cfd5db;
+  border-bottom: 1px solid #cfd5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+}
+
+.ti-th:last-child {
+  border-right: none;
+}
+
+.ti-td {
+  border-right: 1px solid #cfd5db;
+  border-bottom: 1px solid #cfd5db;
+  padding: 3px 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 33px;
+  text-align: center;
+}
+
+.ti-td:last-child {
+  border-right: none;
+}
+
+.ti-train-no {
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--cast-train-blue);
+  letter-spacing: 0.09em;
+}
+
+.ti-col-power {
+  flex-direction: column;
+  font-size: 11px;
+  line-height: 1.15;
+  color: #444444;
+  font-weight: 500;
+}
+
+.ti-col-kind {
+  font-size: 11.5px;
+  color: #222222;
+}
+
+.ti-sub-row {
+  display: grid;
+  grid-template-columns: 30% 70%;
+  min-height: 28px;
+}
+
+.ti-sub-cars {
+  font-size: 15px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid #cfd5db;
+  padding: 2px 4px;
+}
+
+.ti-sub-note {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: #444444;
+}
+
+/* ---- Edit Mode Toolbar ---- */
+.edit-toolbar {
+  background: #fff5cc;
+  border-bottom: 1px solid #e0c250;
+  padding: 5px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.edit-toolbar-tag {
+  font-size: 11px;
+  font-weight: 800;
+  color: #7c5800;
+  white-space: nowrap;
+}
+
+.edit-toolbar-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.et-btn {
+  border: 1px solid #c9a72e;
+  background: #ffffff;
+  color: #333333;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.et-btn.primary {
+  background: var(--cast-green);
+  border-color: var(--cast-green-dark);
+  color: #ffffff;
+}
+
+.et-btn.done {
+  background: #333333;
+  border-color: #222222;
+  color: #ffffff;
+}
+
+/* ---- Timetable Header & Rows ---- */
+.tt-header-wrap {
+  flex-shrink: 0;
+  background: var(--cast-header-gray);
+}
+
+.tt-grid {
+  display: grid;
+  grid-template-columns: var(--col-run) var(--col-sta) var(--col-arr) var(--col-dep) var(--col-trk) var(--col-spd) var(--col-note) var(--col-mkr);
+  width: 100%;
+}
+
+.tt-header {
+  min-height: 33px;
+  border-bottom: 1px solid #3f3f3f;
+}
+
+.th-cell {
+  color: #f4f4f4;
+  font-size: 9.5px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.12;
+  padding: 2px 1px;
+  border-right: 1px solid #757575;
+}
+
+.th-cell:last-child {
+  border-right: none;
+}
+
+.th-arr {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.th-arr.active-green {
+  background: var(--cast-green);
+  color: #ffffff;
+}
+
+.th-mkr {
+  font-size: 7px;
+  gap: 1px;
+  white-space: nowrap;
+}
+
+.mkr-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.tt-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  background: #e6ecf2;
+}
+
+.tt-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.tt-row-wrap {
+  border-bottom: 1px solid #c3ccd5;
+  position: relative;
+}
+
+.tt-row {
+  min-height: 43px;
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.tt-row-wrap:nth-child(even) .tt-row {
+  background: var(--cast-zebra);
+}
+
+/* Active focus row highlight (minimal, clean) */
+.tt-row-wrap.is-stopped .tt-row {
+  box-shadow: inset 3px 0 0 var(--cast-green);
+}
+
+.tt-row-wrap.is-next .tt-row {
+  box-shadow: inset 3px 0 0 rgba(13, 147, 31, 0.55);
+}
+
+.tt-row-wrap.is-selected .tt-row {
+  outline: 2px solid #0d931f;
+  outline-offset: -2px;
+}
+
+.td-cell {
+  border-right: 1px solid #d0d7df;
+  display: flex;
+  align-items: center;
+  padding: 2px 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.td-cell:last-child {
+  border-right: none;
+}
+
+/* Running time cell (left column) */
+.td-run {
+  justify-content: flex-end;
+  align-items: flex-end;
+  padding: 2px 3px 4px 1px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1c1c1c;
+  background: rgba(255, 255, 255, 0.45);
+  font-variant-numeric: tabular-nums;
+}
+
+.td-run.active-run {
+  background: var(--cast-green) !important;
+  color: #ffffff !important;
+}
+
+.td-run .sec-sub {
+  font-size: 9px;
+  font-weight: 700;
+  margin-left: 1px;
+  line-height: 1;
+  transform: translateY(1px);
+}
+
+/* Station name */
+.td-sta {
+  justify-content: flex-start;
+  padding: 2px 2px 2px 5px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #111111;
+  line-height: 1.15;
+  word-break: break-all;
+}
+
+.td-sta.spaced-2 {
+  letter-spacing: 0.55em;
+  padding-left: 7px;
+}
+
+.td-sta.long-name {
+  font-size: 13px;
+}
+
+/* Arrival & Departure times */
+.td-time {
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 2px 1px;
+}
+
+.td-time.is-pass {
+  color: var(--cast-red);
+}
+
+.td-time.has-paren {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.td-time.has-hour {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.td-time .sec-sub {
+  font-size: 9.5px;
+  font-weight: 600;
+  margin-left: 1px;
+  line-height: 1;
+  transform: translateY(2px);
+}
+
+.td-time.is-stopped-cell {
+  background: rgba(13, 147, 31, 0.14);
+}
+
+.pass-arrow {
+  color: var(--cast-red);
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Track cell */
+.td-trk {
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.12;
+  color: #222222;
+}
+
+/* Speed limits cell (diagonally staggered like real CAST) */
+.td-spd {
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: 3px 3px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.05;
+  color: #111111;
+  font-variant-numeric: tabular-nums;
+}
+
+.spd-top {
+  text-align: left;
+  padding-left: 1px;
+}
+
+.spd-bot {
+  text-align: right;
+  padding-right: 1px;
+}
+
+/* Remarks */
+.td-note {
+  justify-content: center;
+  align-items: center;
+  font-size: 9.5px;
+  line-height: 1.15;
+  color: #222222;
+  text-align: center;
+  padding: 2px 1px;
+  word-break: break-all;
+}
+
+/* Marker column */
+.td-mkr {
+  justify-content: center;
+  align-items: center;
+  padding: 2px;
+}
+
+.marker-btn {
+  width: 22px;
+  height: 28px;
+  border-radius: 3px;
+  border: 1px solid #c6ccd2;
+  background: #f0f2f4;
+  cursor: pointer;
+  padding: 0;
+  display: block;
+}
+
+.marker-btn.checked {
+  background: var(--cast-marker-blue);
+  border-color: #0b51a3;
+}
+
+/* Per-row Edit Controls (visible only in edit mode) */
+.row-edit-strip {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  background: #fff9df;
+  border-top: 1px dashed #dcc255;
+  padding: 3px 6px;
+}
+
+.res-btn {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 3px;
+  border: 1px solid #b8c0c8;
+  background: #ffffff;
+  color: #222222;
+  cursor: pointer;
+}
+
+.res-btn.edit {
+  border-color: #0d931f;
+  color: #0d931f;
+}
+
+.res-btn.del {
+  border-color: #cc2222;
+  color: #cc2222;
+}
+
+/* Empty State */
+.empty-state {
+  text-align: center;
+  color: #666666;
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 36px 16px;
+}
+
+/* Row Quick Action Strip */
+.row-quick-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #1f3322;
+  color: #ffffff;
+  padding: 6px 8px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.rqb-title {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rqb-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.rqb-btn {
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.rqb-btn:disabled {
+  opacity: 0.35;
+}
+
+.rqb-btn.edit {
+  background: var(--cast-green);
+  border-color: #5ee06e;
+}
+
+.rqb-close {
+  background: transparent;
+  border: none;
+  color: #d4d4d4;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+}
+
+/* ---- Bottom Caution Bar & Drawer ---- */
+.caution-drawer {
+  background: #f9fafb;
+  border-top: 2px solid #2b2b2b;
+  max-height: 36vh;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.caution-drawer-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #eceff2;
+  border-bottom: 1px solid #cbd2d9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.caution-edit-btn {
+  background: #ffffff;
+  border: 1px solid #8c96a0;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.caution-body {
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-y: auto;
+  color: #222222;
+}
+
+.bottom-bar {
+  background: var(--cast-bottom);
+  color: #f4f4f4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px calc(env(safe-area-inset-bottom, 0px) + 6px);
+  min-height: calc(env(safe-area-inset-bottom, 0px) + 38px);
+  flex-shrink: 0;
+  cursor: pointer;
+  border-top: 1px solid #444444;
+}
+
+.bottom-bar-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.bottom-arrow-box {
+  width: 26px;
+  height: 24px;
+  background: #eef1f4;
+  color: #444444;
+  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bottom-arrow-box .chev-icon {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.18s ease;
+}
+
+.bottom-bar.open .bottom-arrow-box .chev-icon {
+  transform: rotate(180deg);
+}
+
+/* ---- ハコ Tab ---- */
+.hako-toolbar {
+  padding: 8px;
+  background: #f4f6f8;
+  border-bottom: 1px solid #cfd5db;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.chip-row {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+.filter-chip {
+  border: 1px solid #aeb7c0;
+  background: #ffffff;
+  color: #333333;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.filter-chip.active {
+  background: var(--cast-green);
+  border-color: var(--cast-green-dark);
+  color: #ffffff;
+}
+
+.hako-action-row {
+  display: flex;
+  gap: 6px;
+}
+
+.hako-action-row .btn-primary-green {
+  flex: 1;
+}
+
+.hako-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #e9edf2;
+}
+
+.duty-card {
+  background: #ffffff;
+  border: 1px solid #c2cad2;
+  border-radius: 5px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.duty-card.active {
+  border: 2px solid var(--cast-green);
+  background: #f6fcf7;
+}
+
+.dc-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.dc-badge {
+  min-width: 24px;
+  height: 22px;
+  padding: 0 4px;
+  border-radius: 2px;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dc-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111111;
+}
+
+.dc-train {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cast-train-blue);
+  margin-left: auto;
+}
+
+.dc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11.5px;
+  color: #4f5963;
+}
+
+.dc-tag {
+  background: #e8eef4;
+  color: #2f4254;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 600;
+}
+
+.dc-tag.current {
+  background: var(--cast-green);
+  color: #ffffff;
+}
+
+.dc-range {
+  font-size: 12.5px;
+  color: #222222;
+  font-weight: 600;
+}
+
+.dc-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.dc-btn {
+  flex: 1;
+  border: 1px solid #b5bcc4;
+  background: #f8f9fa;
+  color: #222222;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.dc-btn.open {
+  background: var(--cast-green);
+  border-color: var(--cast-green-dark);
+  color: #ffffff;
+}
+
+.dc-btn.del {
+  color: var(--cast-red);
+  border-color: #d8a5a5;
+  background: #fff8f8;
+}
+
+/* ---- 行路添付 Tab ---- */
+.attach-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  background: #e9edf2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.attach-card {
+  background: #ffffff;
+  border: 1px solid #c2cad2;
+  border-radius: 5px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attach-card-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 700;
+  color: #222222;
+  border-bottom: 1px solid #e1e6eb;
+  padding-bottom: 6px;
+}
+
+.save-badge {
+  font-size: 10.5px;
+  color: var(--cast-green-dark);
+  background: #e7f6e9;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.attach-memo {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.file-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 4px 10px !important;
+  font-size: 12px !important;
+}
+
+.attach-images-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attach-img-item {
+  border: 1px solid #d0d7df;
+  border-radius: 4px;
+  padding: 6px;
+  background: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.attach-img-item img {
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  display: block;
+}
+
+.attach-img-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #555555;
+}
+
+/* ---- Buttons & Form Elements ---- */
+.btn-primary-green {
+  background: var(--cast-green);
+  border: 1px solid var(--cast-green-dark);
+  color: #ffffff;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.btn-outline {
+  background: #ffffff;
+  border: 1px solid #9aa4ae;
+  color: #222222;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.btn-danger {
+  background: #fff2f2;
+  border: 1px solid #cc2222;
+  color: #cc2222;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.field-label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #444444;
+  margin-bottom: 3px;
+}
+
+.form-input,
+.form-textarea {
+  width: 100%;
+  border: 1px solid #aeb7c0;
+  border-radius: 4px;
+  padding: 7px 8px;
+  background: #ffffff;
+  color: #111111;
+}
+
+.form-input:focus,
+.form-textarea:focus {
+  outline: none;
+  border-color: var(--cast-green);
+  box-shadow: 0 0 0 2px rgba(13, 147, 31, 0.16);
+}
+
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.form-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.1fr;
+  gap: 6px;
+}
+
+.form-row-4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.form-group-box {
+  border: 1px solid #cfd5db;
+  border-radius: 4px;
+  padding: 8px;
+  background: #f8fafb;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.fgb-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fgb-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #333333;
+}
+
+.mini-calc-btn {
+  border: 1px solid #0d931f;
+  background: #edf9ee;
+  color: #0d7a1b;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.hms-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hms-row .hms {
+  text-align: center;
+  padding: 6px 4px;
+}
+
+.chk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: #222222;
+  cursor: pointer;
+}
+
+.checkbox-inline input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--cast-green);
+}
+
+.marker-edit-box {
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 6px;
+}
+
+.helper-text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #555555;
+}
+
+.helper-text code {
+  background: #eef1f4;
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11.5px;
+}
+
+/* ---- Modals ---- */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 40;
+}
+
+.modal-sheet {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: 100%;
+  max-width: 540px;
+  max-height: 88dvh;
+  background: #ffffff;
+  border-radius: 10px 10px 0 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.modal-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--cast-green);
+  color: #ffffff;
+  padding: 10px 12px;
+  flex-shrink: 0;
+}
+
+.modal-hdr h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.modal-close {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.modal-body {
+  padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 14px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-footer-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.modal-footer-btns > button {
+  flex: 1;
+}
+
+.modal-footer-btns.wrap {
+  flex-wrap: wrap;
+}
+
+/* Menu Items */
+.menu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.menu-item {
+  text-align: left;
+  background: #f8f9fa;
+  border: 1px solid #d0d7df;
+  border-radius: 5px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.menu-item:active {
+  background: #e9edf2;
+}
+
+.menu-item.danger {
+  background: #fff6f6;
+  border-color: #dfabab;
+}
+
+.mi-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111111;
+}
+
+.mi-desc {
+  font-size: 11px;
+  color: #555555;
+}
+
+.menu-divider {
+  font-size: 11px;
+  font-weight: 700;
+  color: #666666;
+  padding: 6px 2px 2px;
+  border-bottom: 1px solid #e1e6eb;
+}
+
+.menu-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f8f9fa;
+  border: 1px solid #d0d7df;
+  border-radius: 5px;
+  padding: 9px 10px;
+  cursor: pointer;
+}
+
+.menu-toggle-row input[type="checkbox"] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--cast-green);
+}
+
+.menu-foot-info {
+  text-align: center;
+  font-size: 11px;
+  color: #666666;
+  padding-top: 6px;
+}
+
+/* Time Input Modal */
+.time-input-grid {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.ti-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+
+.ti-field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #555555;
+}
+
+.ti-field input {
+  width: 100%;
+  text-align: center;
+  font-size: 26px !important;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  padding: 8px 4px;
+  border: 2px solid #9aa4ae;
+  border-radius: 6px;
+}
+
+.ti-field input:focus {
+  outline: none;
+  border-color: var(--cast-green);
+}
+
+.time-colon {
+  font-size: 26px;
+  font-weight: 800;
+  padding-bottom: 8px;
+  color: #444444;
+}
+
+.quick-sync-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.quick-sync-row button {
+  flex: 1;
+  font-size: 12px;
+  padding: 7px 4px;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 48px);
+  transform: translateX(-50%);
+  background: rgba(25, 25, 25, 0.92);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 999px;
+  z-index: 80;
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Slightly wider screens (tablets/PC) */
+@media (min-width: 440px) {
+  :root {
+    --col-run: 46px;
+    --col-arr: 64px;
+    --col-dep: 64px;
+    --col-trk: 34px;
+    --col-spd: 42px;
+    --col-note: 50px;
+    --col-mkr: 36px;
+  }
+  .td-sta {
+    font-size: 16.5px;
+  }
+  .game-clock {
+    font-size: 20px;
+    padding: 2px 6px;
+  }
+  .btn-sync-origin,
+  .btn-run-toggle,
+  .btn-time-input {
+    font-size: 11.5px;
+    padding: 5px 7px;
+  }
+}
+
+/* Very tight SE 3 / small heights */
+@media (max-height: 600px) {
+  .tt-row {
+    min-height: 40px;
+  }
+  .ti-train-no {
+    font-size: 19px;
+  }
+}
+
+</style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Green Main Header -->
+    <header class="top-header">
+      <button type="button" id="btnMenu" class="hdr-menu-btn" aria-label="メニュー">
+        <svg viewBox="0 0 24 24" class="hdr-icon" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <rect x="3" y="10.8" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <rect x="3" y="16.6" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <circle cx="2" cy="6.2" r="1.1" fill="currentColor" opacity="0"/>
+        </svg>
+        <span>メニュー</span>
+      </button>
+      <div id="hdrTitle" class="hdr-title">B58 行路</div>
+      <button type="button" id="btnBadge" class="hdr-badge" aria-label="種別バッジ・列車情報編集">規</button>
+    </header>
+
+    <!-- Tab Bar -->
+    <nav class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn" data-tab="hako" role="tab" aria-selected="false">ハコ</button>
+      <button type="button" class="tab-btn active" data-tab="timetable" role="tab" aria-selected="true">時刻表</button>
+      <button type="button" class="tab-btn" data-tab="attach" role="tab" aria-selected="false">行路添付</button>
+    </nav>
+
+    <!-- TAB: 時刻表 -->
+    <main id="panelTimetable" class="tab-panel active">
+      <!-- 2-Row Control Area -->
+      <section class="control-area" aria-label="ゲーム内時刻コントロール">
+        <div class="ctrl-row ctrl-row-1">
+          <div class="clock-group">
+            <span id="clockDot" class="clock-dot paused" aria-hidden="true"></span>
+            <div id="gameClockDisplay" class="game-clock" role="button" tabindex="0" aria-label="ゲーム内時刻（タップで手動入力）">18:23:00</div>
+            <button type="button" id="btnSyncOrigin" class="btn-sync-origin">時刻合わせ</button>
+          </div>
+          <div class="ctrl-actions">
+            <button type="button" id="btnRunToggle" class="btn-run-toggle paused" aria-label="運行開始または終了">
+              <span id="runToggleIcon" class="run-icon" aria-hidden="true">▶</span>
+              <span id="runToggleLabel">運行開始</span>
+            </button>
+            <button type="button" id="btnTimeInput" class="btn-time-input" aria-label="ゲーム内時刻を手動入力">
+              <svg viewBox="0 0 24 24" class="mini-icon" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/>
+                <path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>時刻入力</span>
+            </button>
+            <button type="button" id="btnCollapseTrain" class="btn-collapse-train" aria-label="列車情報欄の開閉" aria-expanded="true">
+              <svg viewBox="0 0 24 24" class="chev-icon" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-row ctrl-row-2">
+          <span class="nudge-label">補正</span>
+          <div class="nudge-group" role="group" aria-label="時刻ズレ補正">
+            <button type="button" class="btn-nudge" data-delta="-60">-1分</button>
+            <button type="button" class="btn-nudge" data-delta="-10">-10秒</button>
+            <button type="button" class="btn-nudge" data-delta="-1">-1秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="1">+1秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="10">+10秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="60">+1分</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Train Info Grid (collapsible) -->
+      <section id="trainInfoSection" class="train-info-section">
+        <div class="ti-header-row">
+          <div class="ti-th ti-col-train">列車</div>
+          <div class="ti-th ti-col-max">最高速度<br/>(Km/h)</div>
+          <div class="ti-th ti-col-kind">速度種別</div>
+          <div class="ti-th ti-col-power">けん引定数</div>
+        </div>
+        <div class="ti-val-row">
+          <div id="tiTrainNo" class="ti-td ti-col-train ti-train-no">678M</div>
+          <div id="tiMaxSpeed" class="ti-td ti-col-max">95</div>
+          <div id="tiSpeedType" class="ti-td ti-col-kind">停電Ａ１</div>
+          <div id="tiTraction" class="ti-td ti-col-power">
+            <div id="tiTraction1">701系</div>
+            <div id="tiTraction2">1M2T</div>
+          </div>
+        </div>
+        <div class="ti-sub-row">
+          <div id="tiCars" class="ti-sub-cars">3 両</div>
+          <div id="tiTurnNote" class="ti-sub-note">
+            <span id="tiNote1">(667Mから)</span>
+            <span id="tiNote2">(折返し乗継)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Edit Mode Toolbar (hidden unless edit mode ON) -->
+      <div id="editToolbar" class="edit-toolbar hidden">
+        <span class="edit-toolbar-tag">編集モード</span>
+        <div class="edit-toolbar-btns">
+          <button type="button" id="btnAddStation" class="et-btn primary">＋駅追加</button>
+          <button type="button" id="btnAutoCalcRun" class="et-btn">時分計算</button>
+          <button type="button" id="btnEditDutyMeta" class="et-btn">列車情報</button>
+          <button type="button" id="btnExitEdit" class="et-btn done">完了</button>
+        </div>
+      </div>
+
+      <!-- Timetable Column Header -->
+      <div class="tt-header-wrap">
+        <div class="tt-grid tt-header">
+          <div class="th-cell th-run">運転<br/>時分</div>
+          <div class="th-cell th-sta">停車場名</div>
+          <div class="th-cell th-arr active-green">着</div>
+          <div class="th-cell th-dep">発（通）</div>
+          <div class="th-cell th-trk">着線<br/>発線</div>
+          <div class="th-cell th-spd">制限<br/>速度</div>
+          <div class="th-cell th-note">記事</div>
+          <div class="th-cell th-mkr">
+            <span>マーカー</span>
+            <svg viewBox="0 0 24 24" class="mkr-icon" aria-hidden="true">
+              <path d="M16.5 3.5l4 4L9 19l-5 1.5L5.5 15.5 16.5 3.5z" fill="#ffffff"/>
+              <path d="M4 20.5h15" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Timetable Rows -->
+      <div id="ttScroll" class="tt-scroll">
+        <div id="ttBody" class="tt-body"></div>
+        <div id="ttEmptyState" class="empty-state hidden">
+          駅データがありません。<br/>メニューまたは「編集モード」から駅を追加してください。
+        </div>
+      </div>
+
+      <!-- Non-blocking Quick Action Strip when tapping a station row -->
+      <div id="rowQuickBar" class="row-quick-bar hidden" role="status">
+        <span id="rqbTitle" class="rqb-title">新青森</span>
+        <div class="rqb-btns">
+          <button type="button" id="rqbSetArr" class="rqb-btn">着に合わせる</button>
+          <button type="button" id="rqbSetDep" class="rqb-btn">発に合わせる</button>
+          <button type="button" id="rqbEdit" class="rqb-btn edit">編集</button>
+          <button type="button" id="rqbClose" class="rqb-close" aria-label="閉じる">×</button>
+        </div>
+      </div>
+
+      <!-- Bottom Caution Notes Drawer & Bar -->
+      <div id="cautionDrawer" class="caution-drawer hidden">
+        <div class="caution-drawer-hdr">
+          <span>注意事項</span>
+          <button type="button" id="btnEditCaution" class="caution-edit-btn">編集</button>
+        </div>
+        <div id="cautionText" class="caution-body"></div>
+      </div>
+      <footer class="bottom-bar" id="bottomCautionBar" role="button" tabindex="0" aria-expanded="false">
+        <span class="bottom-bar-title">注意事項</span>
+        <span id="cautionArrowBox" class="bottom-arrow-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="chev-icon" aria-hidden="true">
+            <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </footer>
+    </main>
+
+    <!-- TAB: ハコ (Multiple Duties Management) -->
+    <main id="panelHako" class="tab-panel">
+      <div class="hako-toolbar">
+        <div id="hakoFilterChips" class="chip-row"></div>
+        <div class="hako-action-row">
+          <button type="button" id="btnNewDuty" class="btn-primary-green">＋ 新規行路を作成</button>
+          <button type="button" id="btnHakoImport" class="btn-outline">読込</button>
+          <button type="button" id="btnHakoExportAll" class="btn-outline">全書出</button>
+        </div>
+      </div>
+      <div id="hakoList" class="hako-list"></div>
+    </main>
+
+    <!-- TAB: 行路添付 (Memo & Attached Image per Duty) -->
+    <main id="panelAttach" class="tab-panel">
+      <div class="attach-container">
+        <div class="attach-card">
+          <div class="attach-card-hdr">
+            <span id="attachDutyLabel">B58 行路 678M</span>
+            <span id="attachSaveStatus" class="save-badge">自動保存</span>
+          </div>
+          <label class="field-label" for="attachMemo">自由メモ（停車目標・信号・注意箇所など）</label>
+          <textarea id="attachMemo" class="form-textarea attach-memo" rows="8" placeholder="例：&#10;・滝内信号場は通過速度に注意&#10;・新青森は停止位置目標4両手前&#10;・ゲーム開始時の時刻設定メモ など"></textarea>
+        </div>
+
+        <div class="attach-card">
+          <div class="attach-card-hdr">
+            <span>添付画像（路線図・スクショ等）</span>
+            <label class="btn-outline file-label">
+              画像を追加
+              <input type="file" id="attachImageInput" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="attachImagesList" class="attach-images-list"></div>
+          <p class="helper-text">※端末内保存容量を抑えるため、画像は自動リサイズして圧縮保存されます（JSON書出にも含まれます）。</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Modal: Menu -->
+  <div id="modalMenu" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="menuModalTitle">
+    <div class="modal-hdr">
+      <h2 id="menuModalTitle">メニュー</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body menu-list">
+      <button type="button" class="menu-item" id="miToggleEdit">
+        <span class="mi-title" id="miToggleEditLabel">時刻表を編集モードにする</span>
+        <span class="mi-desc">駅の追加・削除・並べ替え・時刻や制限速度の変更</span>
+      </button>
+      <button type="button" class="menu-item" id="miEditDuty">
+        <span class="mi-title">列車情報・注意事項を編集</span>
+        <span class="mi-desc">行路名・列車番号・両数・バッジ・最高速度など</span>
+      </button>
+      <button type="button" class="menu-item" id="miBulkImport">
+        <span class="mi-title">テキストから一括駅入力</span>
+        <span class="mi-desc">「駅名,着,発,通過」形式のテキストを貼り付けて作成</span>
+      </button>
+      <div class="menu-divider">データ保存・バックアップ</div>
+      <button type="button" class="menu-item" id="miExportCurrent">
+        <span class="mi-title">現在の行路をJSON書き出し</span>
+        <span class="mi-desc">この1行路のみファイル保存して共有・バックアップ</span>
+      </button>
+      <button type="button" class="menu-item" id="miExportAll">
+        <span class="mi-title">全データをJSON書き出し</span>
+        <span class="mi-desc">保存済みの全行路・メモ・設定を一括バックアップ</span>
+      </button>
+      <button type="button" class="menu-item" id="miImportJson">
+        <span class="mi-title">JSONを読み込み</span>
+        <span class="mi-desc">バックアップまたは単一行路JSONを読み込み</span>
+      </button>
+      <button type="button" class="menu-item" id="miRestoreSample">
+        <span class="mi-title">サンプル（B58 行路 678M）を追加</span>
+        <span class="mi-desc">青森〜北常盤のサンプル時刻表を追加</span>
+      </button>
+      <div class="menu-divider">表示・端末設定</div>
+      <label class="menu-toggle-row">
+        <div>
+          <div class="mi-title">自動スクロール</div>
+          <div class="mi-desc">ゲーム内時刻に合わせて現在行へ追従</div>
+        </div>
+        <input type="checkbox" id="optAutoScroll" checked />
+      </label>
+      <label class="menu-toggle-row">
+        <div>
+          <div class="mi-title">画面スリープ防止</div>
+          <div class="mi-desc">運転中にiPhoneの画面が消えないよう維持</div>
+        </div>
+        <input type="checkbox" id="optWakeLock" />
+      </label>
+      <div class="menu-foot-info" id="storageUsageInfo">保存データ容量: 計算中...</div>
+    </div>
+  </div>
+
+  <!-- Modal: Manual Time Input -->
+  <div id="modalTimeInput" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="timeInputTitle">
+    <div class="modal-hdr">
+      <h2 id="timeInputTitle">ゲーム内時刻を入力</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body">
+      <p class="helper-text">乗務員シミュレーター / Rail World の画面表示に合わせて時・分・秒を入力してください。</p>
+      <div class="time-input-grid">
+        <div class="ti-field">
+          <label for="inpGameH">時 (0–23)</label>
+          <input type="number" id="inpGameH" min="0" max="23" inputmode="numeric" />
+        </div>
+        <span class="time-colon">:</span>
+        <div class="ti-field">
+          <label for="inpGameM">分 (0–59)</label>
+          <input type="number" id="inpGameM" min="0" max="59" inputmode="numeric" />
+        </div>
+        <span class="time-colon">:</span>
+        <div class="ti-field">
+          <label for="inpGameS">秒 (0–59)</label>
+          <input type="number" id="inpGameS" min="0" max="59" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="quick-sync-row">
+        <button type="button" id="btnInputOriginDep" class="btn-outline">始発駅の発車時刻</button>
+        <button type="button" id="btnInputNowReal" class="btn-outline">端末の現在時刻</button>
+      </div>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="chkStartAfterSet" checked />
+        <span>設定と同時に時刻カウントを開始する</span>
+      </label>
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnApplyGameTime" class="btn-primary-green">この時刻に合わせる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Duty Metadata Edit -->
+  <div id="modalDuty" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="dutyModalTitle">
+    <div class="modal-hdr">
+      <h2 id="dutyModalTitle">列車情報・行路編集</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdGame">ゲーム名</label>
+          <input type="text" id="fdGame" class="form-input" list="gameSuggestions" placeholder="乗務員シミュレーター" />
+          <datalist id="gameSuggestions">
+            <option value="乗務員シミュレーター"></option>
+            <option value="Rail World"></option>
+            <option value="その他"></option>
+          </datalist>
+        </div>
+        <div>
+          <label class="field-label" for="fdLine">路線名（任意）</label>
+          <input type="text" id="fdLine" class="form-input" placeholder="例：奥羽本線" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTitle">行路名（ヘッダー）</label>
+          <input type="text" id="fdTitle" class="form-input" placeholder="例：B58 行路" />
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="fdBadge">バッジ</label>
+            <input type="text" id="fdBadge" class="form-input" maxlength="2" placeholder="規" />
+          </div>
+          <div>
+            <label class="field-label" for="fdBadgeColor">色</label>
+            <select id="fdBadgeColor" class="form-input">
+              <option value="#008fd5">青</option>
+              <option value="#d63031">赤</option>
+              <option value="#e67e22">橙</option>
+              <option value="#0d931f">緑</option>
+              <option value="#555555">灰</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTrainNo">列車番号</label>
+          <input type="text" id="fdTrainNo" class="form-input" placeholder="例：678M" />
+        </div>
+        <div>
+          <label class="field-label" for="fdCars">両数</label>
+          <input type="text" id="fdCars" class="form-input" placeholder="例：3 両" />
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div>
+          <label class="field-label" for="fdMaxSpeed">最高速度</label>
+          <input type="text" id="fdMaxSpeed" class="form-input" placeholder="95" />
+        </div>
+        <div>
+          <label class="field-label" for="fdSpeedType">速度種別</label>
+          <input type="text" id="fdSpeedType" class="form-input" placeholder="停電Ａ１" />
+        </div>
+        <div>
+          <label class="field-label" for="fdTraction1">定数1行目</label>
+          <input type="text" id="fdTraction1" class="form-input" placeholder="701系" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTraction2">定数2行目</label>
+          <input type="text" id="fdTraction2" class="form-input" placeholder="1M2T" />
+        </div>
+        <div>
+          <label class="field-label" for="fdSubNote1">継走メモ1</label>
+          <input type="text" id="fdSubNote1" class="form-input" placeholder="(667Mから)" />
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="fdSubNote2">継走メモ2</label>
+        <input type="text" id="fdSubNote2" class="form-input" placeholder="(折返し乗継)" />
+      </div>
+
+      <div>
+        <label class="field-label" for="fdCaution">注意事項（下部バー表示）</label>
+        <textarea id="fdCaution" class="form-textarea" rows="4" placeholder="徐行区間、停車位置、ATS注意など"></textarea>
+      </div>
+
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnSaveDuty" class="btn-primary-green">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Station Edit -->
+  <div id="modalStation" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="stationModalTitle">
+    <div class="modal-hdr">
+      <h2 id="stationModalTitle">駅データを編集</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fsName">停車場名</label>
+          <input type="text" id="fsName" class="form-input" placeholder="例：新青森" />
+        </div>
+        <div>
+          <label class="field-label" for="fsPass">種別</label>
+          <select id="fsPass" class="form-input">
+            <option value="stop">停車</option>
+            <option value="pass">通過（↓赤字）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Arrival Time -->
+      <div class="form-group-box">
+        <div class="fgb-title">着時刻（空欄で非表示／通過時は「↓」）</div>
+        <div class="hms-row">
+          <input type="number" id="fsArrH" class="form-input hms" min="0" max="23" placeholder="時" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsArrM" class="form-input hms" min="0" max="59" placeholder="分" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsArrS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+        </div>
+        <div class="chk-row">
+          <label class="checkbox-inline"><input type="checkbox" id="fsArrShowHour" /><span>時を表示</span></label>
+          <label class="checkbox-inline"><input type="checkbox" id="fsArrParen" /><span>括弧表示 (18.00)</span></label>
+        </div>
+      </div>
+
+      <!-- Departure / Passing Time -->
+      <div class="form-group-box">
+        <div class="fgb-title">発（通）時刻</div>
+        <div class="hms-row">
+          <input type="number" id="fsDepH" class="form-input hms" min="0" max="23" placeholder="時" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsDepM" class="form-input hms" min="0" max="59" placeholder="分" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsDepS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+        </div>
+        <div class="chk-row">
+          <label class="checkbox-inline"><input type="checkbox" id="fsDepShowHour" /><span>時を表示（例 18.23）</span></label>
+        </div>
+      </div>
+
+      <!-- Running Time -->
+      <div class="form-group-box">
+        <div class="fgb-title-row">
+          <span class="fgb-title">運転時分（次駅まで）</span>
+          <button type="button" id="btnCalcThisRun" class="mini-calc-btn">次駅から自動計算</button>
+        </div>
+        <div class="hms-row">
+          <input type="number" id="fsRunM" class="form-input hms" min="0" max="99" placeholder="分" inputmode="numeric" />
+          <span>分</span>
+          <input type="number" id="fsRunS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+          <span>秒</span>
+        </div>
+      </div>
+
+      <div class="form-row-4">
+        <div>
+          <label class="field-label" for="fsArrTrack">着線</label>
+          <input type="text" id="fsArrTrack" class="form-input" placeholder="1" />
+        </div>
+        <div>
+          <label class="field-label" for="fsDepTrack">発線</label>
+          <input type="text" id="fsDepTrack" class="form-input" placeholder="1" />
+        </div>
+        <div>
+          <label class="field-label" for="fsSpdTop">制限上</label>
+          <input type="text" id="fsSpdTop" class="form-input" placeholder="60" />
+        </div>
+        <div>
+          <label class="field-label" for="fsSpdBot">制限下</label>
+          <input type="text" id="fsSpdBot" class="form-input" placeholder="60" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fsNote">記事</label>
+          <input type="text" id="fsNote" class="form-input" placeholder="例：注意 / ATS" />
+        </div>
+        <div class="marker-edit-box">
+          <label class="checkbox-inline"><input type="checkbox" id="fsMarker" /><span>マーカー（青）</span></label>
+        </div>
+      </div>
+
+      <div class="modal-footer-btns wrap">
+        <button type="button" id="btnDeleteStationModal" class="btn-danger">削除</button>
+        <button type="button" id="btnInsertAfterStation" class="btn-outline">直後に追加</button>
+        <button type="button" id="btnSaveStation" class="btn-primary-green">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Text Import -->
+  <div id="modalBulk" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal-hdr">
+      <h2 id="bulkModalTitle">テキストから一括入力</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <p class="helper-text">1行1駅で入力（カンマまたはタブ区切り）：<br/><code>停車場名, 着時刻, 発時刻, 通過(任意)</code></p>
+      <textarea id="bulkTextInput" class="form-textarea" rows="8" placeholder="青森, 18:00:00, 18:23:00&#10;滝内１, , 18:25:15, 通過&#10;新青森, 18:28:00, 18:31:00&#10;津軽新城, 18:33:30, 18:34:00"></textarea>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="bulkReplace" checked />
+        <span>現在の行路の駅データを置き換える（外すと末尾に追加）</span>
+      </label>
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnRunBulkImport" class="btn-primary-green">取り込む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import Choice -->
+  <div id="modalImportChoice" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="importChoiceTitle">
+    <div class="modal-hdr">
+      <h2 id="importChoiceTitle">JSON読み込み方法</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <p id="importPreviewText" class="helper-text"></p>
+      <div class="menu-list">
+        <button type="button" id="btnImportAppend" class="menu-item">
+          <span class="mi-title">既存の行路に追加</span>
+          <span class="mi-desc">今あるデータを消さずに追加します（おすすめ）</span>
+        </button>
+        <button type="button" id="btnImportOverwrite" class="menu-item danger">
+          <span class="mi-title">全データを上書き置換</span>
+          <span class="mi-desc">現在の保存内容をすべて置き換えます</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'cast_game_timetable_v1';
+  const DAY_SEC = 86400;
+
+  // -------- Utility Helpers --------
+  const uid = () => 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  const pad2 = (n) => String(Math.floor(Math.max(0, n))).padStart(2, '0');
+  const normSec = (sec) => ((Math.floor(sec) % DAY_SEC) + DAY_SEC) % DAY_SEC;
+
+  function formatHMS(sec) {
+    const s = normSec(sec);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    return `${pad2(h)}:${pad2(m)}:${pad2(ss)}`;
+  }
+
+  function hmsToSec(h, m, s) {
+    if (h === '' && m === '' && s === '') return null;
+    const hh = parseInt(h || '0', 10);
+    const mm = parseInt(m || '0', 10);
+    const ss = parseInt(s || '0', 10);
+    if (Number.isNaN(hh) || Number.isNaN(mm) || Number.isNaN(ss)) return null;
+    return normSec(hh * 3600 + mm * 60 + ss);
+  }
+
+  function parseTimeStr(str) {
+    if (!str) return null;
+    const cleaned = String(str).trim().replace(/[．.：]/g, ':');
+    if (!cleaned) return null;
+    const parts = cleaned.split(':').map((p) => p.trim());
+    if (parts.length === 2) {
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      if (Number.isNaN(h) || Number.isNaN(m)) return null;
+      return { h: ((h % 24) + 24) % 24, m: ((m % 60) + 60) % 60, s: 0, hasHour: true };
+    }
+    if (parts.length >= 3) {
+      const h = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const s = parseInt(parts[2], 10);
+      if (Number.isNaN(h) || Number.isNaN(m) || Number.isNaN(s)) return null;
+      return { h: ((h % 24) + 24) % 24, m: ((m % 60) + 60) % 60, s: ((s % 60) + 60) % 60, hasHour: true };
+    }
+    // HHMMSS or HHMM
+    const digits = cleaned.replace(/\D/g, '');
+    if (digits.length === 4) {
+      return { h: +digits.slice(0, 2) % 24, m: +digits.slice(2, 4) % 60, s: 0, hasHour: true };
+    }
+    if (digits.length === 6) {
+      return { h: +digits.slice(0, 2) % 24, m: +digits.slice(2, 4) % 60, s: +digits.slice(4, 6) % 60, hasHour: true };
+    }
+    return null;
+  }
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  // -------- Sample Duty matching uploaded CAST photo (B58 行路 678M) --------
+  function createSampleDuty() {
+    return {
+      id: uid(),
+      game: '乗務員シミュレーター',
+      line: '奥羽本線',
+      title: 'B58 行路',
+      badge: '規',
+      badgeColor: '#008fd5',
+      trainNo: '678M',
+      cars: '3 両',
+      maxSpeed: '95',
+      speedType: '停電Ａ１',
+      traction1: '701系',
+      traction2: '1M2T',
+      subNote1: '(667Mから)',
+      subNote2: '(折返し乗継)',
+      caution: '・始発 青森駅 出発時 制限35km/h\n・滝内信号場（滝内１）通過時 制限50km/h\n・新青森〜浪岡間 各駅停車・停止位置目標に注意',
+      memo: '【サンプル行路：B58 行路 678M】\n・ゲーム開始時に「時刻合わせ」を押すと青森発車時刻（18:23:00）にセットされます。\n・ズレが出た場合は補正ボタン（-1分〜+1分）で微調整してください。\n・行タップで着／発時刻へのジャンプや編集ができます。',
+      images: [],
+      stations: [
+        {
+          id: uid(), name: '青森', isPass: false,
+          arr: 18 * 3600 + 0 * 60, arrShowHour: true, arrParen: true,
+          dep: 18 * 3600 + 23 * 60, depShowHour: true,
+          runMin: 2, runSec: 15,
+          arrTrack: '', depTrack: '',
+          spdTop: '', spdBot: '35',
+          note: '', marker: false
+        },
+        {
+          id: uid(), name: '滝内１', isPass: true,
+          arr: null, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 25 * 60 + 15, depShowHour: false,
+          runMin: 2, runSec: 45,
+          arrTrack: '', depTrack: '',
+          spdTop: '50', spdBot: '',
+          note: '', marker: false
+        },
+        {
+          id: uid(), name: '新青森', isPass: false,
+          arr: 18 * 3600 + 28 * 60, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 31 * 60, depShowHour: false,
+          runMin: 2, runSec: 30,
+          arrTrack: '', depTrack: '',
+          spdTop: '60', spdBot: '60',
+          note: '', marker: true
+        },
+        {
+          id: uid(), name: '津軽新城', isPass: false,
+          arr: 18 * 3600 + 33 * 60 + 30, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 34 * 60, depShowHour: false,
+          runMin: 4, runSec: 45,
+          arrTrack: '', depTrack: '',
+          spdTop: '60', spdBot: '50',
+          note: '', marker: false
+        },
+        {
+          id: uid(), name: '鶴ケ坂', isPass: false,
+          arr: 18 * 3600 + 38 * 60 + 45, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 39 * 60 + 15, depShowHour: false,
+          runMin: 5, runSec: 0,
+          arrTrack: '', depTrack: '',
+          spdTop: '80', spdBot: '60',
+          note: '', marker: false
+        },
+        {
+          id: uid(), name: '大釈迦', isPass: false,
+          arr: 18 * 3600 + 44 * 60 + 15, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 44 * 60 + 45, depShowHour: false,
+          runMin: 4, runSec: 15,
+          arrTrack: '', depTrack: '',
+          spdTop: '80', spdBot: '80',
+          note: '', marker: false
+        },
+        {
+          id: uid(), name: '浪岡', isPass: false,
+          arr: 18 * 3600 + 49 * 60, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 50 * 60, depShowHour: false,
+          runMin: 4, runSec: 30,
+          arrTrack: '', depTrack: '',
+          spdTop: '60', spdBot: '80',
+          note: '', marker: true
+        },
+        {
+          id: uid(), name: '北常盤', isPass: false,
+          arr: 18 * 3600 + 54 * 60 + 30, arrShowHour: false, arrParen: false,
+          dep: 18 * 3600 + 55 * 60 + 30, depShowHour: false,
+          runMin: 3, runSec: 30,
+          arrTrack: '', depTrack: '',
+          spdTop: '80', spdBot: '80',
+          note: '', marker: false
+        }
+      ]
+    };
+  }
+
+  // -------- State --------
+  let state = {
+    duties: [],
+    activeDutyId: null,
+    settings: {
+      autoScroll: true,
+      wakeLock: false
+    }
+  };
+
+  // Runtime (non-persisted except gameClock anchor)
+  let clockBaseSec = 18 * 3600 + 23 * 60;
+  let clockAnchorMs = Date.now();
+  let clockRunning = false;
+  let timerId = null;
+
+  let editMode = false;
+  let trainCollapsed = false;
+  let cautionOpen = false;
+  let activeTab = 'timetable';
+  let hakoFilter = 'すべて';
+
+  let selectedStationIdx = null;
+  let lastHighlightKey = '';
+  let quickBarTimer = null;
+  let toastTimer = null;
+
+  let editingDutyId = null; // null = create new
+  let editingStationIdx = null; // null = create new
+  let pendingImportData = null;
+  let wakeLockSentinel = null;
+
+  // -------- DOM Refs --------
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    hdrTitle: $('hdrTitle'),
+    btnBadge: $('btnBadge'),
+    btnMenu: $('btnMenu'),
+    tabs: Array.from(document.querySelectorAll('.tab-btn')),
+    panelTimetable: $('panelTimetable'),
+    panelHako: $('panelHako'),
+    panelAttach: $('panelAttach'),
+
+    clockDot: $('clockDot'),
+    gameClockDisplay: $('gameClockDisplay'),
+    btnSyncOrigin: $('btnSyncOrigin'),
+    btnRunToggle: $('btnRunToggle'),
+    runToggleIcon: $('runToggleIcon'),
+    runToggleLabel: $('runToggleLabel'),
+    btnTimeInput: $('btnTimeInput'),
+    btnCollapseTrain: $('btnCollapseTrain'),
+
+    trainInfoSection: $('trainInfoSection'),
+    tiTrainNo: $('tiTrainNo'),
+    tiMaxSpeed: $('tiMaxSpeed'),
+    tiSpeedType: $('tiSpeedType'),
+    tiTraction1: $('tiTraction1'),
+    tiTraction2: $('tiTraction2'),
+    tiCars: $('tiCars'),
+    tiNote1: $('tiNote1'),
+    tiNote2: $('tiNote2'),
+
+    editToolbar: $('editToolbar'),
+    btnAddStation: $('btnAddStation'),
+    btnAutoCalcRun: $('btnAutoCalcRun'),
+    btnEditDutyMeta: $('btnEditDutyMeta'),
+    btnExitEdit: $('btnExitEdit'),
+
+    ttScroll: $('ttScroll'),
+    ttBody: $('ttBody'),
+    ttEmptyState: $('ttEmptyState'),
+
+    rowQuickBar: $('rowQuickBar'),
+    rqbTitle: $('rqbTitle'),
+    rqbSetArr: $('rqbSetArr'),
+    rqbSetDep: $('rqbSetDep'),
+    rqbEdit: $('rqbEdit'),
+    rqbClose: $('rqbClose'),
+
+    cautionDrawer: $('cautionDrawer'),
+    cautionText: $('cautionText'),
+    btnEditCaution: $('btnEditCaution'),
+    bottomCautionBar: $('bottomCautionBar'),
+
+    hakoFilterChips: $('hakoFilterChips'),
+    hakoList: $('hakoList'),
+    btnNewDuty: $('btnNewDuty'),
+    btnHakoImport: $('btnHakoImport'),
+    btnHakoExportAll: $('btnHakoExportAll'),
+
+    attachDutyLabel: $('attachDutyLabel'),
+    attachSaveStatus: $('attachSaveStatus'),
+    attachMemo: $('attachMemo'),
+    attachImageInput: $('attachImageInput'),
+    attachImagesList: $('attachImagesList'),
+
+    jsonFileInput: $('jsonFileInput'),
+    modalBackdrop: $('modalBackdrop'),
+    toast: $('toast'),
+
+    optAutoScroll: $('optAutoScroll'),
+    optWakeLock: $('optWakeLock'),
+    storageUsageInfo: $('storageUsageInfo'),
+    miToggleEditLabel: $('miToggleEditLabel')
+  };
+
+  // -------- Persistence --------
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.duties) && parsed.duties.length > 0) {
+          state = {
+            duties: parsed.duties,
+            activeDutyId: parsed.activeDutyId || parsed.duties[0].id,
+            settings: {
+              autoScroll: parsed.settings?.autoScroll !== false,
+              wakeLock: !!parsed.settings?.wakeLock
+            }
+          };
+          return;
+        }
+      }
+    } catch (e) {
+      console.warn('Failed to load state:', e);
+    }
+    const sample = createSampleDuty();
+    state = {
+      duties: [sample],
+      activeDutyId: sample.id,
+      settings: { autoScroll: true, wakeLock: false }
+    };
+    saveState();
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      showToast('保存容量の上限に達しました。画像等を削除してください。');
+      return false;
+    }
+  }
+
+  function getActiveDuty() {
+    let duty = state.duties.find((d) => d.id === state.activeDutyId);
+    if (!duty && state.duties.length > 0) {
+      duty = state.duties[0];
+      state.activeDutyId = duty.id;
+    }
+    return duty || null;
+  }
+
+  // -------- Toast --------
+  function showToast(msg) {
+    el.toast.textContent = msg;
+    el.toast.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      el.toast.classList.add('hidden');
+    }, 2200);
+  }
+
+  // -------- Clock Engine (drift-free via Date.now() anchor) --------
+  function getCurrentGameSec() {
+    if (!clockRunning) return normSec(clockBaseSec);
+    const elapsed = Math.floor((Date.now() - clockAnchorMs) / 1000);
+    return normSec(clockBaseSec + elapsed);
+  }
+
+  function setGameSec(sec, keepRunning = null) {
+    clockBaseSec = normSec(sec);
+    clockAnchorMs = Date.now();
+    if (keepRunning !== null) {
+      clockRunning = keepRunning;
+    }
+    updateClockUI();
+    updateTimetableHighlight(true);
+  }
+
+  function nudgeGameSec(delta) {
+    const cur = getCurrentGameSec();
+    clockBaseSec = normSec(cur + delta);
+    clockAnchorMs = Date.now();
+    updateClockUI();
+    updateTimetableHighlight(true);
+    const label = delta > 0 ? `+${delta >= 60 ? (delta / 60) + '分' : delta + '秒'}` : `${delta <= -60 ? (delta / 60) + '分' : delta + '秒'}`;
+    showToast(`時刻補正 ${label} → ${formatHMS(clockBaseSec)}`);
+  }
+
+  function toggleClockRunning() {
+    const cur = getCurrentGameSec();
+    clockBaseSec = cur;
+    clockAnchorMs = Date.now();
+    clockRunning = !clockRunning;
+    updateClockUI();
+    if (clockRunning) {
+      showToast('時刻同期を開始しました');
+    } else {
+      showToast('時刻を一時停止しました');
+    }
+  }
+
+  function getOriginDepSec(duty) {
+    if (!duty || !duty.stations || duty.stations.length === 0) return null;
+    const first = duty.stations[0];
+    if (typeof first.dep === 'number') return first.dep;
+    if (typeof first.arr === 'number') return first.arr;
+    return null;
+  }
+
+  function syncToOrigin() {
+    const duty = getActiveDuty();
+    const origin = getOriginDepSec(duty);
+    if (origin === null) {
+      showToast('始発駅の時刻が設定されていません');
+      return;
+    }
+    selectedStationIdx = null;
+    hideQuickBar();
+    setGameSec(origin);
+    showToast(`始発時刻 ${formatHMS(origin)} に合わせました`);
+    scrollToRow(0);
+  }
+
+  function updateClockUI() {
+    const sec = getCurrentGameSec();
+    el.gameClockDisplay.textContent = formatHMS(sec);
+    el.gameClockDisplay.classList.toggle('running', clockRunning);
+    el.clockDot.classList.toggle('running', clockRunning);
+    el.clockDot.classList.toggle('paused', !clockRunning);
+
+    if (clockRunning) {
+      el.btnRunToggle.classList.remove('paused');
+      el.runToggleIcon.textContent = '⊘';
+      el.runToggleLabel.textContent = '運行終了';
+    } else {
+      el.btnRunToggle.classList.add('paused');
+      el.runToggleIcon.textContent = '▶';
+      el.runToggleLabel.textContent = '運行開始';
+    }
+  }
+
+  function startLoop() {
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(() => {
+      if (clockRunning) {
+        updateClockUI();
+        updateTimetableHighlight(false);
+      }
+    }, 250);
+  }
+
+  // -------- Midnight-safe Timeline Builder --------
+  function buildTimeline(stations) {
+    if (!stations || stations.length === 0) return [];
+    let offset = 0;
+    let prev = null;
+    return stations.map((st) => {
+      let arr = typeof st.arr === 'number' ? st.arr : null;
+      let dep = typeof st.dep === 'number' ? st.dep : null;
+      if (arr !== null) {
+        let cand = arr + offset;
+        if (prev !== null && cand < prev - 43200) {
+          offset += DAY_SEC;
+          cand = arr + offset;
+        }
+        arr = cand;
+        prev = arr;
+      }
+      if (dep !== null) {
+        let cand = dep + offset;
+        if (prev !== null && cand < prev - 43200) {
+          offset += DAY_SEC;
+          cand = dep + offset;
+        }
+        dep = cand;
+        prev = dep;
+      }
+      return { arr, dep };
+    });
+  }
+
+  // Find active running segment or stopped station index
+  function computeProgress(duty, gameSec) {
+    const stations = duty?.stations || [];
+    if (stations.length === 0) return { runIdx: -1, stoppedIdx: -1, nextIdx: -1 };
+    const tl = buildTimeline(stations);
+
+    const firstStart = tl[0].arr !== null ? tl[0].arr : tl[0].dep;
+    const lastEnd = tl[tl.length - 1].dep !== null ? tl[tl.length - 1].dep : tl[tl.length - 1].arr;
+    if (firstStart === null || lastEnd === null) return { runIdx: 0, stoppedIdx: -1, nextIdx: 0 };
+
+    // Handle midnight wraparound for gameSec relative to duty start
+    let t = gameSec;
+    if (lastEnd >= DAY_SEC && t < firstStart - 43200) {
+      t += DAY_SEC;
+    }
+
+    // Before origin departure
+    const originDep = tl[0].dep !== null ? tl[0].dep : tl[0].arr;
+    if (t < originDep) {
+      return { runIdx: 0, stoppedIdx: t >= firstStart ? 0 : -1, nextIdx: 0 };
+    }
+
+    // Iterate through stations
+    for (let i = 0; i < stations.length; i++) {
+      const st = stations[i];
+      const curArr = tl[i].arr;
+      const curDep = tl[i].dep;
+
+      // Stopped at station i
+      if (!st.isPass && curArr !== null && curDep !== null && t >= curArr && t < curDep) {
+        return { runIdx: i, stoppedIdx: i, nextIdx: i };
+      }
+
+      // Running from station i to i+1
+      if (i < stations.length - 1) {
+        const nextArr = tl[i + 1].arr !== null ? tl[i + 1].arr : tl[i + 1].dep;
+        const start = curDep !== null ? curDep : curArr;
+        if (start !== null && nextArr !== null && t >= start && t < nextArr) {
+          return { runIdx: i, stoppedIdx: -1, nextIdx: i + 1 };
+        }
+      }
+    }
+
+    // Past final station
+    return { runIdx: stations.length - 1, stoppedIdx: stations.length - 1, nextIdx: stations.length - 1 };
+  }
+
+  function updateTimetableHighlight(allowScroll) {
+    const duty = getActiveDuty();
+    if (!duty || !duty.stations || duty.stations.length === 0) return;
+
+    const prog = computeProgress(duty, getCurrentGameSec());
+    const activeKey = `${prog.runIdx}_${prog.stoppedIdx}_${prog.nextIdx}`;
+    if (activeKey === lastHighlightKey && !allowScroll) return;
+    lastHighlightKey = activeKey;
+
+    const wraps = el.ttBody.querySelectorAll('.tt-row-wrap');
+    wraps.forEach((w, idx) => {
+      const runCell = w.querySelector('.td-run');
+      const arrCell = w.querySelector('.td-arr-cell');
+      const depCell = w.querySelector('.td-dep-cell');
+
+      if (runCell) runCell.classList.toggle('active-run', idx === prog.runIdx);
+      w.classList.toggle('is-stopped', idx === prog.stoppedIdx);
+      w.classList.toggle('is-next', prog.stoppedIdx === -1 && idx === prog.nextIdx);
+      if (arrCell) arrCell.classList.toggle('is-stopped-cell', idx === prog.stoppedIdx);
+      if (depCell) depCell.classList.toggle('is-stopped-cell', idx === prog.stoppedIdx);
+    });
+
+    if (state.settings.autoScroll && (allowScroll || clockRunning) && activeTab === 'timetable' && !editMode) {
+      const focusIdx = prog.stoppedIdx >= 0 ? prog.stoppedIdx : prog.runIdx;
+      if (focusIdx >= 0) scrollToRow(focusIdx);
+    }
+  }
+
+  function scrollToRow(idx) {
+    const row = el.ttBody.querySelector(`.tt-row-wrap[data-index="${idx}"]`);
+    if (!row) return;
+    const container = el.ttScroll;
+    const targetTop = Math.max(0, row.offsetTop - Math.min(80, container.clientHeight * 0.22));
+    container.scrollTo({ top: targetTop, behavior: 'smooth' });
+  }
+
+  // -------- Formatting Timetable Cells --------
+  function formatCastTimeHtml(sec, showHour, paren) {
+    if (typeof sec !== 'number') return '';
+    const s = normSec(sec);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = s % 60;
+    let main = showHour ? `${h}.${pad2(m)}` : `${m}`;
+    if (paren) {
+      return `(${main}${ss > 0 ? `<span class="sec-sub">${pad2(ss)}</span>` : ''})`;
+    }
+    return `${main}${ss > 0 ? `<span class="sec-sub">${pad2(ss)}</span>` : ''}`;
+  }
+
+  function formatRunTimeHtml(runMin, runSec) {
+    const hasM = runMin !== '' && runMin !== null && runMin !== undefined;
+    const hasS = runSec !== '' && runSec !== null && runSec !== undefined && Number(runSec) > 0;
+    if (!hasM && !hasS) return '';
+    const m = Number(runMin || 0);
+    const s = Number(runSec || 0);
+    if (m === 0 && s === 0) return '';
+    return `${m}${s > 0 ? `<span class="sec-sub">${pad2(s)}</span>` : ''}`;
+  }
+
+  // -------- Rendering --------
+  function renderHeaderAndInfo() {
+    const duty = getActiveDuty();
+    if (!duty) {
+      el.hdrTitle.textContent = '行路未選択';
+      el.btnBadge.textContent = '規';
+      el.btnBadge.style.background = '#008fd5';
+      return;
+    }
+    el.hdrTitle.textContent = duty.title || '無題行路';
+    el.btnBadge.textContent = duty.badge || '規';
+    el.btnBadge.style.background = duty.badgeColor || '#008fd5';
+
+    el.tiTrainNo.textContent = duty.trainNo || '';
+    el.tiMaxSpeed.textContent = duty.maxSpeed || '';
+    el.tiSpeedType.textContent = duty.speedType || '';
+    el.tiTraction1.textContent = duty.traction1 || '';
+    el.tiTraction2.textContent = duty.traction2 || '';
+    el.tiCars.textContent = duty.cars || '';
+    el.tiNote1.textContent = duty.subNote1 || '';
+    el.tiNote2.textContent = duty.subNote2 || '';
+
+    el.cautionText.textContent = duty.caution || '注意事項は登録されていません。';
+    el.editToolbar.classList.toggle('hidden', !editMode);
+    el.miToggleEditLabel.textContent = editMode ? '編集モードを終了する' : '時刻表を編集モードにする';
+  }
+
+  function renderTimetable() {
+    const duty = getActiveDuty();
+    const stations = duty?.stations || [];
+    el.ttBody.innerHTML = '';
+    el.ttEmptyState.classList.toggle('hidden', stations.length > 0);
+    lastHighlightKey = '';
+
+    stations.forEach((st, idx) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'tt-row-wrap';
+      wrap.dataset.index = String(idx);
+      if (selectedStationIdx === idx) wrap.classList.add('is-selected');
+
+      const row = document.createElement('div');
+      row.className = 'tt-grid tt-row';
+
+      // 1. 運転時分
+      const tdRun = document.createElement('div');
+      tdRun.className = 'td-cell td-run';
+      tdRun.innerHTML = formatRunTimeHtml(st.runMin, st.runSec);
+      row.appendChild(tdRun);
+
+      // 2. 停車場名
+      const tdSta = document.createElement('div');
+      const nameStr = st.name || '';
+      tdSta.className = 'td-cell td-sta';
+      if (nameStr.length === 2) tdSta.classList.add('spaced-2');
+      else if (nameStr.length >= 5) tdSta.classList.add('long-name');
+      tdSta.textContent = nameStr;
+      row.appendChild(tdSta);
+
+      // 3. 着
+      const tdArr = document.createElement('div');
+      tdArr.className = 'td-cell td-time td-arr-cell';
+      if (st.isPass) {
+        tdArr.classList.add('is-pass');
+        tdArr.innerHTML = '<span class="pass-arrow" aria-label="通過">↓</span>';
+      } else {
+        if (st.arrParen) tdArr.classList.add('has-paren');
+        else if (st.arrShowHour) tdArr.classList.add('has-hour');
+        tdArr.innerHTML = formatCastTimeHtml(st.arr, st.arrShowHour, st.arrParen);
+      }
+      row.appendChild(tdArr);
+
+      // 4. 発（通）
+      const tdDep = document.createElement('div');
+      tdDep.className = 'td-cell td-time td-dep-cell';
+      if (st.isPass) tdDep.classList.add('is-pass');
+      if (st.depShowHour) tdDep.classList.add('has-hour');
+      tdDep.innerHTML = formatCastTimeHtml(st.dep, st.depShowHour, false);
+      row.appendChild(tdDep);
+
+      // 5. 着線・発線
+      const tdTrk = document.createElement('div');
+      tdTrk.className = 'td-cell td-trk';
+      if (st.arrTrack || st.depTrack) {
+        if (st.arrTrack && st.depTrack && st.arrTrack !== st.depTrack) {
+          tdTrk.innerHTML = `<span>${escapeHtml(st.arrTrack)}</span><span>${escapeHtml(st.depTrack)}</span>`;
+        } else {
+          tdTrk.textContent = st.depTrack || st.arrTrack;
+        }
+      }
+      row.appendChild(tdTrk);
+
+      // 6. 制限速度 (top-left / bottom-right diagonal)
+      const tdSpd = document.createElement('div');
+      tdSpd.className = 'td-cell td-spd';
+      const topHtml = st.spdTop ? `<span class="spd-top">${escapeHtml(st.spdTop)}</span>` : '<span></span>';
+      const botHtml = st.spdBot ? `<span class="spd-bot">${escapeHtml(st.spdBot)}</span>` : '<span></span>';
+      tdSpd.innerHTML = topHtml + botHtml;
+      row.appendChild(tdSpd);
+
+      // 7. 記事
+      const tdNote = document.createElement('div');
+      tdNote.className = 'td-cell td-note';
+      tdNote.textContent = st.note || '';
+      row.appendChild(tdNote);
+
+      // 8. マーカー
+      const tdMkr = document.createElement('div');
+      tdMkr.className = 'td-cell td-mkr';
+      const mBtn = document.createElement('button');
+      mBtn.type = 'button';
+      mBtn.className = 'marker-btn' + (st.marker ? ' checked' : '');
+      mBtn.setAttribute('aria-label', `${nameStr} マーカー`);
+      mBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        st.marker = !st.marker;
+        mBtn.classList.toggle('checked', st.marker);
+        saveState();
+      });
+      tdMkr.appendChild(mBtn);
+      row.appendChild(tdMkr);
+
+      // Row Tap
+      row.addEventListener('click', () => {
+        if (editMode) {
+          openStationModal(idx);
+        } else {
+          selectStationQuick(idx);
+        }
+      });
+
+      wrap.appendChild(row);
+
+      // Edit mode row action strip
+      if (editMode) {
+        const strip = document.createElement('div');
+        strip.className = 'row-edit-strip';
+        strip.innerHTML = `
+          <button type="button" class="res-btn" data-act="up" ${idx === 0 ? 'disabled' : ''}>▲上</button>
+          <button type="button" class="res-btn" data-act="down" ${idx === stations.length - 1 ? 'disabled' : ''}>▼下</button>
+          <button type="button" class="res-btn edit" data-act="edit">編集</button>
+          <button type="button" class="res-btn del" data-act="del">削除</button>
+        `;
+        strip.addEventListener('click', (e) => {
+          const btn = e.target.closest('button');
+          if (!btn) return;
+          const act = btn.dataset.act;
+          if (act === 'up' && idx > 0) {
+            [stations[idx - 1], stations[idx]] = [stations[idx], stations[idx - 1]];
+            saveState(); renderTimetable();
+          } else if (act === 'down' && idx < stations.length - 1) {
+            [stations[idx + 1], stations[idx]] = [stations[idx], stations[idx + 1]];
+            saveState(); renderTimetable();
+          } else if (act === 'edit') {
+            openStationModal(idx);
+          } else if (act === 'del') {
+            if (confirm(`「${st.name}」を削除しますか？`)) {
+              stations.splice(idx, 1);
+              saveState(); renderTimetable();
+            }
+          }
+        });
+        wrap.appendChild(strip);
+      }
+
+      el.ttBody.appendChild(wrap);
+    });
+
+    updateTimetableHighlight(false);
+  }
+
+  function selectStationQuick(idx) {
+    const duty = getActiveDuty();
+    if (!duty || !duty.stations[idx]) return;
+    selectedStationIdx = idx;
+    el.ttBody.querySelectorAll('.tt-row-wrap').forEach((w, i) => {
+      w.classList.toggle('is-selected', i === idx);
+    });
+    const st = duty.stations[idx];
+    el.rqbTitle.textContent = st.name || '(無名駅)';
+    el.rqbSetArr.disabled = st.isPass || typeof st.arr !== 'number';
+    el.rqbSetDep.disabled = typeof st.dep !== 'number';
+    el.rowQuickBar.classList.remove('hidden');
+    clearTimeout(quickBarTimer);
+    quickBarTimer = setTimeout(hideQuickBar, 6000);
+  }
+
+  function hideQuickBar() {
+    el.rowQuickBar.classList.add('hidden');
+    clearTimeout(quickBarTimer);
+    selectedStationIdx = null;
+    el.ttBody.querySelectorAll('.tt-row-wrap').forEach((w) => w.classList.remove('is-selected'));
+  }
+
+  // -------- ハコ Tab Rendering --------
+  function renderHako() {
+    const games = ['すべて'];
+    state.duties.forEach((d) => {
+      const g = (d.game || 'その他').trim() || 'その他';
+      if (!games.includes(g)) games.push(g);
+    });
+    if (!games.includes(hakoFilter)) hakoFilter = 'すべて';
+
+    el.hakoFilterChips.innerHTML = '';
+    games.forEach((g) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'filter-chip' + (g === hakoFilter ? ' active' : '');
+      chip.textContent = g;
+      chip.addEventListener('click', () => {
+        hakoFilter = g;
+        renderHako();
+      });
+      el.hakoFilterChips.appendChild(chip);
+    });
+
+    const filtered = state.duties.filter((d) => {
+      if (hakoFilter === 'すべて') return true;
+      return ((d.game || 'その他').trim() || 'その他') === hakoFilter;
+    });
+
+    el.hakoList.innerHTML = '';
+    if (filtered.length === 0) {
+      el.hakoList.innerHTML = '<div class="empty-state">該当する行路がありません。<br/>「＋ 新規行路を作成」から追加できます。</div>';
+      return;
+    }
+
+    filtered.forEach((d) => {
+      const isActive = d.id === state.activeDutyId;
+      const card = document.createElement('div');
+      card.className = 'duty-card' + (isActive ? ' active' : '');
+
+      const stCount = d.stations ? d.stations.length : 0;
+      let rangeStr = '駅データ未登録';
+      if (stCount > 0) {
+        const first = d.stations[0];
+        const last = d.stations[stCount - 1];
+        const t1 = typeof first.dep === 'number' ? formatHMS(first.dep).slice(0, 5) : '--:--';
+        const lastSec = typeof last.dep === 'number' ? last.dep : last.arr;
+        const t2 = typeof lastSec === 'number' ? formatHMS(lastSec).slice(0, 5) : '--:--';
+        rangeStr = `${first.name} ${t1} → ${last.name} ${t2}（${stCount}駅）`;
+      }
+
+      card.innerHTML = `
+        <div class="dc-top">
+          <span class="dc-badge" style="background:${escapeHtml(d.badgeColor || '#008fd5')}">${escapeHtml(d.badge || '規')}</span>
+          <span class="dc-title">${escapeHtml(d.title || '無題行路')}</span>
+          <span class="dc-train">${escapeHtml(d.trainNo || '')}</span>
+        </div>
+        <div class="dc-meta">
+          ${isActive ? '<span class="dc-tag current">表示中</span>' : ''}
+          <span class="dc-tag">${escapeHtml(d.game || 'その他')}</span>
+          ${d.line ? `<span class="dc-tag">${escapeHtml(d.line)}</span>` : ''}
+          ${d.cars ? `<span>${escapeHtml(d.cars)}</span>` : ''}
+        </div>
+        <div class="dc-range">${escapeHtml(rangeStr)}</div>
+        <div class="dc-actions">
+          <button type="button" class="dc-btn open" data-act="open">開く</button>
+          <button type="button" class="dc-btn" data-act="edit">情報編集</button>
+          <button type="button" class="dc-btn" data-act="dup">複製</button>
+          <button type="button" class="dc-btn del" data-act="del">削除</button>
+        </div>
+      `;
+
+      card.addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        if (act === 'open') {
+          state.activeDutyId = d.id;
+          saveState();
+          const origin = getOriginDepSec(d);
+          if (origin !== null && !clockRunning) setGameSec(origin);
+          renderAll();
+          switchTab('timetable');
+          showToast(`${d.title} ${d.trainNo} を開きました`);
+        } else if (act === 'edit') {
+          openDutyModal(d.id);
+        } else if (act === 'dup') {
+          const copy = clone(d);
+          copy.id = uid();
+          copy.title = (d.title || '無題') + ' コピー';
+          if (copy.stations) copy.stations.forEach((s) => { s.id = uid(); });
+          state.duties.push(copy);
+          saveState();
+          renderHako();
+          showToast('行路を複製しました');
+        } else if (act === 'del') {
+          if (state.duties.length <= 1) {
+            showToast('最後の1行路は削除できません');
+            return;
+          }
+          if (confirm(`「${d.title} ${d.trainNo}」を削除しますか？`)) {
+            state.duties = state.duties.filter((x) => x.id !== d.id);
+            if (state.activeDutyId === d.id) state.activeDutyId = state.duties[0].id;
+            saveState();
+            renderAll();
+            showToast('削除しました');
+          }
+        }
+      });
+
+      el.hakoList.appendChild(card);
+    });
+  }
+
+  // -------- 行路添付 Tab Rendering --------
+  function renderAttach() {
+    const duty = getActiveDuty();
+    if (!duty) return;
+    el.attachDutyLabel.textContent = `${duty.title || '無題行路'} ${duty.trainNo || ''}`;
+    el.attachMemo.value = duty.memo || '';
+    if (!Array.isArray(duty.images)) duty.images = [];
+
+    el.attachImagesList.innerHTML = '';
+    if (duty.images.length === 0) {
+      el.attachImagesList.innerHTML = '<p class="helper-text">添付画像はありません。</p>';
+      return;
+    }
+
+    duty.images.forEach((img, idx) => {
+      const item = document.createElement('div');
+      item.className = 'attach-img-item';
+      item.innerHTML = `
+        <img src="${img.dataUrl}" alt="${escapeHtml(img.name || '添付画像')}" />
+        <div class="attach-img-foot">
+          <span>${escapeHtml(img.name || `画像 ${idx + 1}`)}</span>
+          <button type="button" class="btn-danger" style="padding:3px 8px;font-size:11px;">削除</button>
+        </div>
+      `;
+      item.querySelector('button').addEventListener('click', () => {
+        if (confirm('この添付画像を削除しますか？')) {
+          duty.images.splice(idx, 1);
+          saveState();
+          renderAttach();
+        }
+      });
+      el.attachImagesList.appendChild(item);
+    });
+  }
+
+  function renderAll() {
+    renderHeaderAndInfo();
+    renderTimetable();
+    renderHako();
+    renderAttach();
+    updateClockUI();
+    updateStorageInfo();
+  }
+
+  function switchTab(tabName) {
+    activeTab = tabName;
+    el.tabs.forEach((btn) => {
+      const on = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    el.panelTimetable.classList.toggle('active', tabName === 'timetable');
+    el.panelHako.classList.toggle('active', tabName === 'hako');
+    el.panelAttach.classList.toggle('active', tabName === 'attach');
+
+    if (tabName === 'hako') renderHako();
+    if (tabName === 'attach') renderAttach();
+    if (tabName === 'timetable') updateTimetableHighlight(false);
+  }
+
+  // -------- Auto-Calc Running Times --------
+  function calcRunTimeSec(stations, idx) {
+    if (idx < 0 || idx >= stations.length - 1) return null;
+    const cur = stations[idx];
+    const nxt = stations[idx + 1];
+    const tStart = typeof cur.dep === 'number' ? cur.dep : cur.arr;
+    const tEnd = nxt.isPass ? nxt.dep : (typeof nxt.arr === 'number' ? nxt.arr : nxt.dep);
+    if (typeof tStart !== 'number' || typeof tEnd !== 'number') return null;
+    let diff = tEnd - tStart;
+    if (diff < -43200) diff += DAY_SEC;
+    if (diff < 0) return null;
+    return diff;
+  }
+
+  function autoCalcAllRunningTimes() {
+    const duty = getActiveDuty();
+    if (!duty || !duty.stations.length) return;
+    let count = 0;
+    for (let i = 0; i < duty.stations.length - 1; i++) {
+      const diff = calcRunTimeSec(duty.stations, i);
+      if (diff !== null) {
+        duty.stations[i].runMin = Math.floor(diff / 60);
+        duty.stations[i].runSec = diff % 60;
+        count++;
+      }
+    }
+    saveState();
+    renderTimetable();
+    showToast(`${count}区間の運転時分を計算しました`);
+  }
+
+  // -------- Modals --------
+  function openModal(id) {
+    closeAllModals();
+    el.modalBackdrop.classList.remove('hidden');
+    $(id).classList.remove('hidden');
+    if (id === 'modalMenu') updateStorageInfo();
+  }
+
+  function closeAllModals() {
+    el.modalBackdrop.classList.add('hidden');
+    document.querySelectorAll('.modal-sheet').forEach((m) => m.classList.add('hidden'));
+  }
+
+  function updateStorageInfo() {
+    try {
+      const bytes = new Blob([localStorage.getItem(STORAGE_KEY) || '']).size;
+      const kb = (bytes / 1024).toFixed(1);
+      el.storageUsageInfo.textContent = `端末内保存容量: 約 ${kb} KB（全${state.duties.length}行路）`;
+    } catch {
+      el.storageUsageInfo.textContent = `保存行路数: ${state.duties.length}`;
+    }
+  }
+
+  // Manual Time Input Modal
+  function openTimeInputModal() {
+    const cur = getCurrentGameSec();
+    $('inpGameH').value = Math.floor(cur / 3600);
+    $('inpGameM').value = Math.floor((cur % 3600) / 60);
+    $('inpGameS').value = cur % 60;
+    $('chkStartAfterSet').checked = true;
+    openModal('modalTimeInput');
+  }
+
+  // Duty Edit Modal
+  function openDutyModal(dutyId) {
+    editingDutyId = dutyId;
+    const isNew = dutyId === null;
+    $('dutyModalTitle').textContent = isNew ? '新規行路を作成' : '列車情報・行路編集';
+    const d = isNew
+      ? {
+          game: '乗務員シミュレーター', line: '', title: '新規行路',
+          badge: '規', badgeColor: '#008fd5', trainNo: '101M', cars: '4 両',
+          maxSpeed: '100', speedType: '', traction1: '', traction2: '',
+          subNote1: '', subNote2: '', caution: ''
+        }
+      : state.duties.find((x) => x.id === dutyId);
+    if (!d) return;
+
+    $('fdGame').value = d.game || '';
+    $('fdLine').value = d.line || '';
+    $('fdTitle').value = d.title || '';
+    $('fdBadge').value = d.badge || '規';
+    $('fdBadgeColor').value = d.badgeColor || '#008fd5';
+    $('fdTrainNo').value = d.trainNo || '';
+    $('fdCars').value = d.cars || '';
+    $('fdMaxSpeed').value = d.maxSpeed || '';
+    $('fdSpeedType').value = d.speedType || '';
+    $('fdTraction1').value = d.traction1 || '';
+    $('fdTraction2').value = d.traction2 || '';
+    $('fdSubNote1').value = d.subNote1 || '';
+    $('fdSubNote2').value = d.subNote2 || '';
+    $('fdCaution').value = d.caution || '';
+    openModal('modalDuty');
+  }
+
+  function saveDutyFromModal() {
+    const title = $('fdTitle').value.trim() || '無題行路';
+    const fields = {
+      game: $('fdGame').value.trim() || 'その他',
+      line: $('fdLine').value.trim(),
+      title,
+      badge: $('fdBadge').value.trim() || '規',
+      badgeColor: $('fdBadgeColor').value,
+      trainNo: $('fdTrainNo').value.trim(),
+      cars: $('fdCars').value.trim(),
+      maxSpeed: $('fdMaxSpeed').value.trim(),
+      speedType: $('fdSpeedType').value.trim(),
+      traction1: $('fdTraction1').value.trim(),
+      traction2: $('fdTraction2').value.trim(),
+      subNote1: $('fdSubNote1').value.trim(),
+      subNote2: $('fdSubNote2').value.trim(),
+      caution: $('fdCaution').value
+    };
+
+    if (editingDutyId === null) {
+      const newDuty = { id: uid(), ...fields, memo: '', images: [], stations: [] };
+      state.duties.push(newDuty);
+      state.activeDutyId = newDuty.id;
+      editMode = true;
+      saveState();
+      renderAll();
+      switchTab('timetable');
+      showToast('新規行路を作成しました。駅を追加してください。');
+    } else {
+      const d = state.duties.find((x) => x.id === editingDutyId);
+      if (d) {
+        Object.assign(d, fields);
+        saveState();
+        renderAll();
+        showToast('列車情報を保存しました');
+      }
+    }
+    closeAllModals();
+  }
+
+  // Station Edit Modal
+  function openStationModal(idx) {
+    const duty = getActiveDuty();
+    if (!duty) return;
+    editingStationIdx = idx;
+    const isNew = idx === null;
+    $('stationModalTitle').textContent = isNew ? '新しい駅を追加' : '駅データを編集';
+    $('btnDeleteStationModal').classList.toggle('hidden', isNew);
+    $('btnInsertAfterStation').classList.toggle('hidden', isNew);
+
+    const st = isNew
+      ? {
+          name: '', isPass: false,
+          arr: null, arrShowHour: false, arrParen: false,
+          dep: null, depShowHour: duty.stations.length === 0,
+          runMin: '', runSec: '',
+          arrTrack: '', depTrack: '',
+          spdTop: '', spdBot: '', note: '', marker: false
+        }
+      : duty.stations[idx];
+
+    $('fsName').value = st.name || '';
+    $('fsPass').value = st.isPass ? 'pass' : 'stop';
+
+    if (typeof st.arr === 'number') {
+      const a = normSec(st.arr);
+      $('fsArrH').value = Math.floor(a / 3600);
+      $('fsArrM').value = Math.floor((a % 3600) / 60);
+      $('fsArrS').value = a % 60;
+    } else {
+      $('fsArrH').value = ''; $('fsArrM').value = ''; $('fsArrS').value = '';
+    }
+    $('fsArrShowHour').checked = !!st.arrShowHour;
+    $('fsArrParen').checked = !!st.arrParen;
+
+    if (typeof st.dep === 'number') {
+      const p = normSec(st.dep);
+      $('fsDepH').value = Math.floor(p / 3600);
+      $('fsDepM').value = Math.floor((p % 3600) / 60);
+      $('fsDepS').value = p % 60;
+    } else {
+      $('fsDepH').value = ''; $('fsDepM').value = ''; $('fsDepS').value = '';
+    }
+    $('fsDepShowHour').checked = !!st.depShowHour;
+
+    $('fsRunM').value = st.runMin !== undefined && st.runMin !== null ? st.runMin : '';
+    $('fsRunS').value = st.runSec !== undefined && st.runSec !== null ? st.runSec : '';
+    $('fsArrTrack').value = st.arrTrack || '';
+    $('fsDepTrack').value = st.depTrack || '';
+    $('fsSpdTop').value = st.spdTop || '';
+    $('fsSpdBot').value = st.spdBot || '';
+    $('fsNote').value = st.note || '';
+    $('fsMarker').checked = !!st.marker;
+
+    openModal('modalStation');
+  }
+
+  function readStationFromModal(existingId) {
+    return {
+      id: existingId || uid(),
+      name: $('fsName').value.trim() || '新駅',
+      isPass: $('fsPass').value === 'pass',
+      arr: hmsToSec($('fsArrH').value, $('fsArrM').value, $('fsArrS').value),
+      arrShowHour: $('fsArrShowHour').checked,
+      arrParen: $('fsArrParen').checked,
+      dep: hmsToSec($('fsDepH').value, $('fsDepM').value, $('fsDepS').value),
+      depShowHour: $('fsDepShowHour').checked,
+      runMin: $('fsRunM').value === '' ? '' : Math.max(0, parseInt($('fsRunM').value, 10) || 0),
+      runSec: $('fsRunS').value === '' ? '' : Math.min(59, Math.max(0, parseInt($('fsRunS').value, 10) || 0)),
+      arrTrack: $('fsArrTrack').value.trim(),
+      depTrack: $('fsDepTrack').value.trim(),
+      spdTop: $('fsSpdTop').value.trim(),
+      spdBot: $('fsSpdBot').value.trim(),
+      note: $('fsNote').value.trim(),
+      marker: $('fsMarker').checked
+    };
+  }
+
+  // -------- Bulk Text Import --------
+  function runBulkImport() {
+    const duty = getActiveDuty();
+    if (!duty) return;
+    const raw = $('bulkTextInput').value.trim();
+    if (!raw) { showToast('テキストを入力してください'); return; }
+
+    const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const parsed = [];
+    lines.forEach((line, i) => {
+      const cols = line.split(/[,\t]/).map((c) => c.trim());
+      if (!cols[0]) return;
+      const arrObj = parseTimeStr(cols[1]);
+      const depObj = parseTimeStr(cols[2]);
+      const passFlag = /通|pass/i.test(cols[3] || '');
+      parsed.push({
+        id: uid(),
+        name: cols[0],
+        isPass: passFlag,
+        arr: arrObj ? normSec(arrObj.h * 3600 + arrObj.m * 60 + arrObj.s) : null,
+        arrShowHour: i === 0 && !!arrObj,
+        arrParen: i === 0 && !!arrObj,
+        dep: depObj ? normSec(depObj.h * 3600 + depObj.m * 60 + depObj.s) : null,
+        depShowHour: i === 0 && !!depObj,
+        runMin: '', runSec: '',
+        arrTrack: '', depTrack: '',
+        spdTop: '', spdBot: '',
+        note: '', marker: false
+      });
+    });
+
+    if (parsed.length === 0) {
+      showToast('取り込める駅が見つかりませんでした');
+      return;
+    }
+
+    if ($('bulkReplace').checked) {
+      duty.stations = parsed;
+    } else {
+      duty.stations.push(...parsed);
+    }
+    // Auto-calc running times cleanly
+    for (let i = 0; i < duty.stations.length - 1; i++) {
+      const diff = calcRunTimeSec(duty.stations, i);
+      if (diff !== null) {
+        duty.stations[i].runMin = Math.floor(diff / 60);
+        duty.stations[i].runSec = diff % 60;
+      }
+    }
+    saveState();
+    renderAll();
+    closeAllModals();
+    showToast(`${parsed.length}駅を取り込みました`);
+  }
+
+  // -------- JSON Export / Import --------
+  function downloadJson(obj, filename) {
+    const blob = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function exportCurrentDuty() {
+    const duty = getActiveDuty();
+    if (!duty) return;
+    const safeName = (duty.trainNo || duty.title || 'duty').replace(/[^\w\u3040-\u9fff-]/g, '_');
+    downloadJson({ type: 'cast-game-single-duty', version: 1, duty }, `cast_${safeName}.json`);
+    showToast('現在の行路JSONを書き出しました');
+  }
+
+  function exportAllBackup() {
+    const d = new Date();
+    const stamp = `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`;
+    downloadJson({ type: 'cast-game-backup', version: 1, ...state }, `cast_game_backup_${stamp}.json`);
+    showToast('全データJSONを書き出しました');
+  }
+
+  function handleJsonFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        let duties = [];
+        if (data.type === 'cast-game-single-duty' && data.duty) {
+          duties = [data.duty];
+        } else if (Array.isArray(data.duties)) {
+          duties = data.duties;
+        } else if (data.stations && Array.isArray(data.stations)) {
+          duties = [data];
+        } else {
+          showToast('対応していないJSON形式です');
+          return;
+        }
+        pendingImportData = { duties, settings: data.settings };
+        $('importPreviewText').textContent = `${duties.length}件の行路データが見つかりました。読み込み方法を選択してください。`;
+        openModal('modalImportChoice');
+      } catch {
+        showToast('JSONの解析に失敗しました');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // -------- Image Compression for 行路添付 --------
+  function handleImageAttach(file) {
+    if (!file) return;
+    const duty = getActiveDuty();
+    if (!duty) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 900;
+        const scale = img.width > maxW ? maxW / img.width : 1;
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        if (!Array.isArray(duty.images)) duty.images = [];
+        duty.images.push({ id: uid(), name: file.name, dataUrl });
+        if (saveState()) {
+          renderAttach();
+          showToast('画像を添付しました');
+        } else {
+          duty.images.pop();
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // -------- Wake Lock API --------
+  async function syncWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      if (state.settings.wakeLock) {
+        if (!wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+        }
+      } else if (wakeLockSentinel) {
+        await wakeLockSentinel.release();
+        wakeLockSentinel = null;
+      }
+    } catch {
+      // Ignore quietly (e.g. battery saver or unsupported context)
+    }
+  }
+
+  // -------- Event Wiring --------
+  function bindEvents() {
+    // Tabs
+    el.tabs.forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // Header
+    el.btnMenu.addEventListener('click', () => openModal('modalMenu'));
+    el.btnBadge.addEventListener('click', () => {
+      const d = getActiveDuty();
+      if (d) openDutyModal(d.id);
+    });
+
+    // Controls
+    el.gameClockDisplay.addEventListener('click', openTimeInputModal);
+    el.btnTimeInput.addEventListener('click', openTimeInputModal);
+    el.btnSyncOrigin.addEventListener('click', syncToOrigin);
+    el.btnRunToggle.addEventListener('click', toggleClockRunning);
+
+    el.btnCollapseTrain.addEventListener('click', () => {
+      trainCollapsed = !trainCollapsed;
+      el.trainInfoSection.classList.toggle('collapsed', trainCollapsed);
+      el.btnCollapseTrain.classList.toggle('collapsed', trainCollapsed);
+      el.btnCollapseTrain.setAttribute('aria-expanded', trainCollapsed ? 'false' : 'true');
+    });
+
+    document.querySelectorAll('.btn-nudge').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = parseInt(btn.dataset.delta, 10);
+        if (!Number.isNaN(delta)) nudgeGameSec(delta);
+      });
+    });
+
+    // Edit toolbar
+    el.btnAddStation.addEventListener('click', () => openStationModal(null));
+    el.btnAutoCalcRun.addEventListener('click', autoCalcAllRunningTimes);
+    el.btnEditDutyMeta.addEventListener('click', () => {
+      const d = getActiveDuty();
+      if (d) openDutyModal(d.id);
+    });
+    el.btnExitEdit.addEventListener('click', () => {
+      editMode = false;
+      renderHeaderAndInfo();
+      renderTimetable();
+      showToast('編集モードを終了しました');
+    });
+
+    // Row Quick Action Strip
+    el.rqbSetArr.addEventListener('click', () => {
+      const d = getActiveDuty();
+      const st = d?.stations[selectedStationIdx];
+      if (st && typeof st.arr === 'number') {
+        setGameSec(st.arr);
+        showToast(`${st.name} 着 ${formatHMS(st.arr)} に合わせました`);
+        hideQuickBar();
+      }
+    });
+    el.rqbSetDep.addEventListener('click', () => {
+      const d = getActiveDuty();
+      const st = d?.stations[selectedStationIdx];
+      if (st && typeof st.dep === 'number') {
+        setGameSec(st.dep);
+        showToast(`${st.name} 発 ${formatHMS(st.dep)} に合わせました`);
+        hideQuickBar();
+      }
+    });
+    el.rqbEdit.addEventListener('click', () => {
+      if (selectedStationIdx !== null) {
+        const idx = selectedStationIdx;
+        hideQuickBar();
+        openStationModal(idx);
+      }
+    });
+    el.rqbClose.addEventListener('click', hideQuickBar);
+
+    // Caution Drawer
+    el.bottomCautionBar.addEventListener('click', () => {
+      cautionOpen = !cautionOpen;
+      el.cautionDrawer.classList.toggle('hidden', !cautionOpen);
+      el.bottomCautionBar.classList.toggle('open', cautionOpen);
+      el.bottomCautionBar.setAttribute('aria-expanded', cautionOpen ? 'true' : 'false');
+    });
+    el.btnEditCaution.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const d = getActiveDuty();
+      if (d) openDutyModal(d.id);
+    });
+
+    // ハコ buttons
+    el.btnNewDuty.addEventListener('click', () => openDutyModal(null));
+    el.btnHakoImport.addEventListener('click', () => el.jsonFileInput.click());
+    el.btnHakoExportAll.addEventListener('click', exportAllBackup);
+
+    // 行路添付
+    let memoSaveTimer = null;
+    el.attachMemo.addEventListener('input', () => {
+      const d = getActiveDuty();
+      if (!d) return;
+      d.memo = el.attachMemo.value;
+      el.attachSaveStatus.textContent = '保存中...';
+      clearTimeout(memoSaveTimer);
+      memoSaveTimer = setTimeout(() => {
+        saveState();
+        el.attachSaveStatus.textContent = '自動保存済';
+      }, 300);
+    });
+    el.attachImageInput.addEventListener('change', (e) => {
+      handleImageAttach(e.target.files?.[0]);
+      e.target.value = '';
+    });
+
+    // Menu modal items
+    $('miToggleEdit').addEventListener('click', () => {
+      editMode = !editMode;
+      closeAllModals();
+      switchTab('timetable');
+      renderHeaderAndInfo();
+      renderTimetable();
+      showToast(editMode ? '編集モードON：駅をタップで編集できます' : '編集モードを終了しました');
+    });
+    $('miEditDuty').addEventListener('click', () => {
+      const d = getActiveDuty();
+      if (d) openDutyModal(d.id);
+    });
+    $('miBulkImport').addEventListener('click', () => openModal('modalBulk'));
+    $('miExportCurrent').addEventListener('click', () => { exportCurrentDuty(); closeAllModals(); });
+    $('miExportAll').addEventListener('click', () => { exportAllBackup(); closeAllModals(); });
+    $('miImportJson').addEventListener('click', () => { closeAllModals(); el.jsonFileInput.click(); });
+    $('miRestoreSample').addEventListener('click', () => {
+      const sample = createSampleDuty();
+      state.duties.push(sample);
+      state.activeDutyId = sample.id;
+      saveState();
+      setGameSec(getOriginDepSec(sample), false);
+      renderAll();
+      closeAllModals();
+      switchTab('timetable');
+      showToast('サンプル（B58 行路 678M）を追加しました');
+    });
+
+    // Settings
+    el.optAutoScroll.checked = !!state.settings.autoScroll;
+    el.optWakeLock.checked = !!state.settings.wakeLock;
+    el.optAutoScroll.addEventListener('change', () => {
+      state.settings.autoScroll = el.optAutoScroll.checked;
+      saveState();
+    });
+    el.optWakeLock.addEventListener('change', () => {
+      state.settings.wakeLock = el.optWakeLock.checked;
+      saveState();
+      syncWakeLock();
+    });
+
+    // Modal Backdrop & Close buttons
+    el.modalBackdrop.addEventListener('click', closeAllModals);
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', closeAllModals);
+    });
+
+    // Manual Time Input Apply
+    $('btnInputOriginDep').addEventListener('click', () => {
+      const origin = getOriginDepSec(getActiveDuty());
+      if (origin === null) { showToast('始発時刻がありません'); return; }
+      $('inpGameH').value = Math.floor(origin / 3600);
+      $('inpGameM').value = Math.floor((origin % 3600) / 60);
+      $('inpGameS').value = origin % 60;
+    });
+    $('btnInputNowReal').addEventListener('click', () => {
+      const now = new Date();
+      $('inpGameH').value = now.getHours();
+      $('inpGameM').value = now.getMinutes();
+      $('inpGameS').value = now.getSeconds();
+    });
+    $('btnApplyGameTime').addEventListener('click', () => {
+      const h = parseInt($('inpGameH').value || '0', 10);
+      const m = parseInt($('inpGameM').value || '0', 10);
+      const s = parseInt($('inpGameS').value || '0', 10);
+      if ([h, m, s].some((v) => Number.isNaN(v))) {
+        showToast('数値を正しく入力してください');
+        return;
+      }
+      const sec = normSec(Math.max(0, h) * 3600 + Math.max(0, m) * 60 + Math.max(0, s));
+      const startNow = $('chkStartAfterSet').checked;
+      setGameSec(sec, startNow);
+      closeAllModals();
+      showToast(`${formatHMS(sec)} に設定${startNow ? '・開始' : ''}しました`);
+    });
+
+    // Duty Save
+    $('btnSaveDuty').addEventListener('click', saveDutyFromModal);
+
+    // Station Modal Actions
+    $('btnCalcThisRun').addEventListener('click', () => {
+      const duty = getActiveDuty();
+      if (!duty || editingStationIdx === null || editingStationIdx >= duty.stations.length - 1) {
+        showToast('次の駅が存在しません');
+        return;
+      }
+      const curDep = hmsToSec($('fsDepH').value, $('fsDepM').value, $('fsDepS').value)
+        ?? hmsToSec($('fsArrH').value, $('fsArrM').value, $('fsArrS').value);
+      const nxt = duty.stations[editingStationIdx + 1];
+      const nxtT = nxt.isPass ? nxt.dep : (typeof nxt.arr === 'number' ? nxt.arr : nxt.dep);
+      if (typeof curDep !== 'number' || typeof nxtT !== 'number') {
+        showToast('自駅発または次駅着の時刻が未入力です');
+        return;
+      }
+      let diff = nxtT - curDep;
+      if (diff < -43200) diff += DAY_SEC;
+      if (diff < 0) { showToast('次駅の時刻が前になっています'); return; }
+      $('fsRunM').value = Math.floor(diff / 60);
+      $('fsRunS').value = diff % 60;
+      showToast('次駅時刻から計算しました');
+    });
+
+    $('btnSaveStation').addEventListener('click', () => {
+      const duty = getActiveDuty();
+      if (!duty) return;
+      if (editingStationIdx === null) {
+        duty.stations.push(readStationFromModal(null));
+        showToast('駅を追加しました');
+      } else {
+        const old = duty.stations[editingStationIdx];
+        duty.stations[editingStationIdx] = readStationFromModal(old.id);
+        showToast('駅データを保存しました');
+      }
+      saveState();
+      renderTimetable();
+      renderHako();
+      closeAllModals();
+    });
+
+    $('btnInsertAfterStation').addEventListener('click', () => {
+      const duty = getActiveDuty();
+      if (!duty || editingStationIdx === null) return;
+      const old = duty.stations[editingStationIdx];
+      duty.stations[editingStationIdx] = readStationFromModal(old.id);
+      const blank = {
+        id: uid(), name: '新駅', isPass: false,
+        arr: null, arrShowHour: false, arrParen: false,
+        dep: null, depShowHour: false,
+        runMin: '', runSec: '',
+        arrTrack: '', depTrack: '', spdTop: '', spdBot: '', note: '', marker: false
+      };
+      duty.stations.splice(editingStationIdx + 1, 0, blank);
+      saveState();
+      renderTimetable();
+      openStationModal(editingStationIdx + 1);
+      showToast('直後に新駅を挿入しました');
+    });
+
+    $('btnDeleteStationModal').addEventListener('click', () => {
+      const duty = getActiveDuty();
+      if (!duty || editingStationIdx === null) return;
+      const name = duty.stations[editingStationIdx].name;
+      if (confirm(`「${name}」を削除しますか？`)) {
+        duty.stations.splice(editingStationIdx, 1);
+        saveState();
+        renderTimetable();
+        renderHako();
+        closeAllModals();
+        showToast(`「${name}」を削除しました`);
+      }
+    });
+
+    // Bulk Import
+    $('btnRunBulkImport').addEventListener('click', runBulkImport);
+
+    // JSON File Import
+    el.jsonFileInput.addEventListener('change', (e) => {
+      handleJsonFile(e.target.files?.[0]);
+      e.target.value = '';
+    });
+    $('btnImportAppend').addEventListener('click', () => {
+      if (!pendingImportData) return;
+      pendingImportData.duties.forEach((d) => {
+        d.id = uid();
+        if (Array.isArray(d.stations)) d.stations.forEach((s) => { s.id = uid(); });
+        state.duties.push(d);
+      });
+      state.activeDutyId = state.duties[state.duties.length - 1].id;
+      saveState();
+      renderAll();
+      closeAllModals();
+      showToast(`${pendingImportData.duties.length}件を追加しました`);
+      pendingImportData = null;
+    });
+    $('btnImportOverwrite').addEventListener('click', () => {
+      if (!pendingImportData) return;
+      if (!confirm('現在の全データを上書きします。よろしいですか？')) return;
+      state.duties = pendingImportData.duties.map((d) => ({
+        ...d,
+        id: d.id || uid(),
+        stations: Array.isArray(d.stations) ? d.stations : []
+      }));
+      state.activeDutyId = state.duties[0]?.id || null;
+      if (pendingImportData.settings) {
+        state.settings = { ...state.settings, ...pendingImportData.settings };
+      }
+      saveState();
+      renderAll();
+      closeAllModals();
+      showToast('データを上書き読み込みしました');
+      pendingImportData = null;
+    });
+
+    // Re-acquire Wake Lock when returning to app
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        syncWakeLock();
+        updateClockUI();
+      }
+    });
+  }
+
+  // -------- Register Service Worker (HTTPS / localhost only) --------
+  function registerSW() {
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  }
+
+  // -------- Init --------
+  loadState();
+  const initialDuty = getActiveDuty();
+  const originSec = getOriginDepSec(initialDuty);
+  if (originSec !== null) clockBaseSec = originSec;
+  bindEvents();
+  renderAll();
+  startLoop();
+  registerSW();
+  if (state.settings.wakeLock) syncWakeLock();
+})();
+
+</script>
+</body>
+</html>

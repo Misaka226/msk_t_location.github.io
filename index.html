@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ゲーム時刻表" />
+  <meta name="theme-color" content="#0d931f" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>CAST風 鉄道ゲーム電子時刻表</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Green Main Header -->
+    <header class="top-header">
+      <button type="button" id="btnMenu" class="hdr-menu-btn" aria-label="メニュー">
+        <svg viewBox="0 0 24 24" class="hdr-icon" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <rect x="3" y="10.8" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <rect x="3" y="16.6" width="18" height="2.4" rx="1" fill="currentColor"/>
+          <circle cx="2" cy="6.2" r="1.1" fill="currentColor" opacity="0"/>
+        </svg>
+        <span>メニュー</span>
+      </button>
+      <div id="hdrTitle" class="hdr-title">B58 行路</div>
+      <button type="button" id="btnBadge" class="hdr-badge" aria-label="種別バッジ・列車情報編集">規</button>
+    </header>
+
+    <!-- Tab Bar -->
+    <nav class="tab-bar" role="tablist">
+      <button type="button" class="tab-btn" data-tab="hako" role="tab" aria-selected="false">ハコ</button>
+      <button type="button" class="tab-btn active" data-tab="timetable" role="tab" aria-selected="true">時刻表</button>
+      <button type="button" class="tab-btn" data-tab="attach" role="tab" aria-selected="false">行路添付</button>
+    </nav>
+
+    <!-- TAB: 時刻表 -->
+    <main id="panelTimetable" class="tab-panel active">
+      <!-- 2-Row Control Area -->
+      <section class="control-area" aria-label="ゲーム内時刻コントロール">
+        <div class="ctrl-row ctrl-row-1">
+          <div class="clock-group">
+            <span id="clockDot" class="clock-dot paused" aria-hidden="true"></span>
+            <div id="gameClockDisplay" class="game-clock" role="button" tabindex="0" aria-label="ゲーム内時刻（タップで手動入力）">18:23:00</div>
+            <button type="button" id="btnSyncOrigin" class="btn-sync-origin">時刻合わせ</button>
+          </div>
+          <div class="ctrl-actions">
+            <button type="button" id="btnRunToggle" class="btn-run-toggle paused" aria-label="運行開始または終了">
+              <span id="runToggleIcon" class="run-icon" aria-hidden="true">▶</span>
+              <span id="runToggleLabel">運行開始</span>
+            </button>
+            <button type="button" id="btnTimeInput" class="btn-time-input" aria-label="ゲーム内時刻を手動入力">
+              <svg viewBox="0 0 24 24" class="mini-icon" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.1"/>
+                <path d="M12 7v5l3.5 2" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>時刻入力</span>
+            </button>
+            <button type="button" id="btnCollapseTrain" class="btn-collapse-train" aria-label="列車情報欄の開閉" aria-expanded="true">
+              <svg viewBox="0 0 24 24" class="chev-icon" aria-hidden="true">
+                <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="ctrl-row ctrl-row-2">
+          <span class="nudge-label">補正</span>
+          <div class="nudge-group" role="group" aria-label="時刻ズレ補正">
+            <button type="button" class="btn-nudge" data-delta="-60">-1分</button>
+            <button type="button" class="btn-nudge" data-delta="-10">-10秒</button>
+            <button type="button" class="btn-nudge" data-delta="-1">-1秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="1">+1秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="10">+10秒</button>
+            <button type="button" class="btn-nudge plus" data-delta="60">+1分</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Train Info Grid (collapsible) -->
+      <section id="trainInfoSection" class="train-info-section">
+        <div class="ti-header-row">
+          <div class="ti-th ti-col-train">列車</div>
+          <div class="ti-th ti-col-max">最高速度<br/>(Km/h)</div>
+          <div class="ti-th ti-col-kind">速度種別</div>
+          <div class="ti-th ti-col-power">けん引定数</div>
+        </div>
+        <div class="ti-val-row">
+          <div id="tiTrainNo" class="ti-td ti-col-train ti-train-no">678M</div>
+          <div id="tiMaxSpeed" class="ti-td ti-col-max">95</div>
+          <div id="tiSpeedType" class="ti-td ti-col-kind">停電Ａ１</div>
+          <div id="tiTraction" class="ti-td ti-col-power">
+            <div id="tiTraction1">701系</div>
+            <div id="tiTraction2">1M2T</div>
+          </div>
+        </div>
+        <div class="ti-sub-row">
+          <div id="tiCars" class="ti-sub-cars">3 両</div>
+          <div id="tiTurnNote" class="ti-sub-note">
+            <span id="tiNote1">(667Mから)</span>
+            <span id="tiNote2">(折返し乗継)</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Edit Mode Toolbar (hidden unless edit mode ON) -->
+      <div id="editToolbar" class="edit-toolbar hidden">
+        <span class="edit-toolbar-tag">編集モード</span>
+        <div class="edit-toolbar-btns">
+          <button type="button" id="btnAddStation" class="et-btn primary">＋駅追加</button>
+          <button type="button" id="btnAutoCalcRun" class="et-btn">時分計算</button>
+          <button type="button" id="btnEditDutyMeta" class="et-btn">列車情報</button>
+          <button type="button" id="btnExitEdit" class="et-btn done">完了</button>
+        </div>
+      </div>
+
+      <!-- Timetable Column Header -->
+      <div class="tt-header-wrap">
+        <div class="tt-grid tt-header">
+          <div class="th-cell th-run">運転<br/>時分</div>
+          <div class="th-cell th-sta">停車場名</div>
+          <div class="th-cell th-arr active-green">着</div>
+          <div class="th-cell th-dep">発（通）</div>
+          <div class="th-cell th-trk">着線<br/>発線</div>
+          <div class="th-cell th-spd">制限<br/>速度</div>
+          <div class="th-cell th-note">記事</div>
+          <div class="th-cell th-mkr">
+            <span>マーカー</span>
+            <svg viewBox="0 0 24 24" class="mkr-icon" aria-hidden="true">
+              <path d="M16.5 3.5l4 4L9 19l-5 1.5L5.5 15.5 16.5 3.5z" fill="#ffffff"/>
+              <path d="M4 20.5h15" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scrollable Timetable Rows -->
+      <div id="ttScroll" class="tt-scroll">
+        <div id="ttBody" class="tt-body"></div>
+        <div id="ttEmptyState" class="empty-state hidden">
+          駅データがありません。<br/>メニューまたは「編集モード」から駅を追加してください。
+        </div>
+      </div>
+
+      <!-- Non-blocking Quick Action Strip when tapping a station row -->
+      <div id="rowQuickBar" class="row-quick-bar hidden" role="status">
+        <span id="rqbTitle" class="rqb-title">新青森</span>
+        <div class="rqb-btns">
+          <button type="button" id="rqbSetArr" class="rqb-btn">着に合わせる</button>
+          <button type="button" id="rqbSetDep" class="rqb-btn">発に合わせる</button>
+          <button type="button" id="rqbEdit" class="rqb-btn edit">編集</button>
+          <button type="button" id="rqbClose" class="rqb-close" aria-label="閉じる">×</button>
+        </div>
+      </div>
+
+      <!-- Bottom Caution Notes Drawer & Bar -->
+      <div id="cautionDrawer" class="caution-drawer hidden">
+        <div class="caution-drawer-hdr">
+          <span>注意事項</span>
+          <button type="button" id="btnEditCaution" class="caution-edit-btn">編集</button>
+        </div>
+        <div id="cautionText" class="caution-body"></div>
+      </div>
+      <footer class="bottom-bar" id="bottomCautionBar" role="button" tabindex="0" aria-expanded="false">
+        <span class="bottom-bar-title">注意事項</span>
+        <span id="cautionArrowBox" class="bottom-arrow-box" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="chev-icon" aria-hidden="true">
+            <path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+      </footer>
+    </main>
+
+    <!-- TAB: ハコ (Multiple Duties Management) -->
+    <main id="panelHako" class="tab-panel">
+      <div class="hako-toolbar">
+        <div id="hakoFilterChips" class="chip-row"></div>
+        <div class="hako-action-row">
+          <button type="button" id="btnNewDuty" class="btn-primary-green">＋ 新規行路を作成</button>
+          <button type="button" id="btnHakoImport" class="btn-outline">読込</button>
+          <button type="button" id="btnHakoExportAll" class="btn-outline">全書出</button>
+        </div>
+      </div>
+      <div id="hakoList" class="hako-list"></div>
+    </main>
+
+    <!-- TAB: 行路添付 (Memo & Attached Image per Duty) -->
+    <main id="panelAttach" class="tab-panel">
+      <div class="attach-container">
+        <div class="attach-card">
+          <div class="attach-card-hdr">
+            <span id="attachDutyLabel">B58 行路 678M</span>
+            <span id="attachSaveStatus" class="save-badge">自動保存</span>
+          </div>
+          <label class="field-label" for="attachMemo">自由メモ（停車目標・信号・注意箇所など）</label>
+          <textarea id="attachMemo" class="form-textarea attach-memo" rows="8" placeholder="例：&#10;・滝内信号場は通過速度に注意&#10;・新青森は停止位置目標4両手前&#10;・ゲーム開始時の時刻設定メモ など"></textarea>
+        </div>
+
+        <div class="attach-card">
+          <div class="attach-card-hdr">
+            <span>添付画像（路線図・スクショ等）</span>
+            <label class="btn-outline file-label">
+              画像を追加
+              <input type="file" id="attachImageInput" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="attachImagesList" class="attach-images-list"></div>
+          <p class="helper-text">※端末内保存容量を抑えるため、画像は自動リサイズして圧縮保存されます（JSON書出にも含まれます）。</p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Hidden File Input for JSON Import -->
+  <input type="file" id="jsonFileInput" accept=".json,application/json" hidden />
+
+  <!-- Modal Backdrop -->
+  <div id="modalBackdrop" class="modal-backdrop hidden"></div>
+
+  <!-- Modal: Menu -->
+  <div id="modalMenu" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="menuModalTitle">
+    <div class="modal-hdr">
+      <h2 id="menuModalTitle">メニュー</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body menu-list">
+      <button type="button" class="menu-item" id="miToggleEdit">
+        <span class="mi-title" id="miToggleEditLabel">時刻表を編集モードにする</span>
+        <span class="mi-desc">駅の追加・削除・並べ替え・時刻や制限速度の変更</span>
+      </button>
+      <button type="button" class="menu-item" id="miEditDuty">
+        <span class="mi-title">列車情報・注意事項を編集</span>
+        <span class="mi-desc">行路名・列車番号・両数・バッジ・最高速度など</span>
+      </button>
+      <button type="button" class="menu-item" id="miBulkImport">
+        <span class="mi-title">テキストから一括駅入力</span>
+        <span class="mi-desc">「駅名,着,発,通過」形式のテキストを貼り付けて作成</span>
+      </button>
+      <div class="menu-divider">データ保存・バックアップ</div>
+      <button type="button" class="menu-item" id="miExportCurrent">
+        <span class="mi-title">現在の行路をJSON書き出し</span>
+        <span class="mi-desc">この1行路のみファイル保存して共有・バックアップ</span>
+      </button>
+      <button type="button" class="menu-item" id="miExportAll">
+        <span class="mi-title">全データをJSON書き出し</span>
+        <span class="mi-desc">保存済みの全行路・メモ・設定を一括バックアップ</span>
+      </button>
+      <button type="button" class="menu-item" id="miImportJson">
+        <span class="mi-title">JSONを読み込み</span>
+        <span class="mi-desc">バックアップまたは単一行路JSONを読み込み</span>
+      </button>
+      <button type="button" class="menu-item" id="miRestoreSample">
+        <span class="mi-title">サンプル（B58 行路 678M）を追加</span>
+        <span class="mi-desc">青森〜北常盤のサンプル時刻表を追加</span>
+      </button>
+      <div class="menu-divider">表示・端末設定</div>
+      <label class="menu-toggle-row">
+        <div>
+          <div class="mi-title">自動スクロール</div>
+          <div class="mi-desc">ゲーム内時刻に合わせて現在行へ追従</div>
+        </div>
+        <input type="checkbox" id="optAutoScroll" checked />
+      </label>
+      <label class="menu-toggle-row">
+        <div>
+          <div class="mi-title">画面スリープ防止</div>
+          <div class="mi-desc">運転中にiPhoneの画面が消えないよう維持</div>
+        </div>
+        <input type="checkbox" id="optWakeLock" />
+      </label>
+      <div class="menu-foot-info" id="storageUsageInfo">保存データ容量: 計算中...</div>
+    </div>
+  </div>
+
+  <!-- Modal: Manual Time Input -->
+  <div id="modalTimeInput" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="timeInputTitle">
+    <div class="modal-hdr">
+      <h2 id="timeInputTitle">ゲーム内時刻を入力</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body">
+      <p class="helper-text">乗務員シミュレーター / Rail World の画面表示に合わせて時・分・秒を入力してください。</p>
+      <div class="time-input-grid">
+        <div class="ti-field">
+          <label for="inpGameH">時 (0–23)</label>
+          <input type="number" id="inpGameH" min="0" max="23" inputmode="numeric" />
+        </div>
+        <span class="time-colon">:</span>
+        <div class="ti-field">
+          <label for="inpGameM">分 (0–59)</label>
+          <input type="number" id="inpGameM" min="0" max="59" inputmode="numeric" />
+        </div>
+        <span class="time-colon">:</span>
+        <div class="ti-field">
+          <label for="inpGameS">秒 (0–59)</label>
+          <input type="number" id="inpGameS" min="0" max="59" inputmode="numeric" />
+        </div>
+      </div>
+      <div class="quick-sync-row">
+        <button type="button" id="btnInputOriginDep" class="btn-outline">始発駅の発車時刻</button>
+        <button type="button" id="btnInputNowReal" class="btn-outline">端末の現在時刻</button>
+      </div>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="chkStartAfterSet" checked />
+        <span>設定と同時に時刻カウントを開始する</span>
+      </label>
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnApplyGameTime" class="btn-primary-green">この時刻に合わせる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Duty Metadata Edit -->
+  <div id="modalDuty" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="dutyModalTitle">
+    <div class="modal-hdr">
+      <h2 id="dutyModalTitle">列車情報・行路編集</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdGame">ゲーム名</label>
+          <input type="text" id="fdGame" class="form-input" list="gameSuggestions" placeholder="乗務員シミュレーター" />
+          <datalist id="gameSuggestions">
+            <option value="乗務員シミュレーター"></option>
+            <option value="Rail World"></option>
+            <option value="その他"></option>
+          </datalist>
+        </div>
+        <div>
+          <label class="field-label" for="fdLine">路線名（任意）</label>
+          <input type="text" id="fdLine" class="form-input" placeholder="例：奥羽本線" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTitle">行路名（ヘッダー）</label>
+          <input type="text" id="fdTitle" class="form-input" placeholder="例：B58 行路" />
+        </div>
+        <div class="form-row-2">
+          <div>
+            <label class="field-label" for="fdBadge">バッジ</label>
+            <input type="text" id="fdBadge" class="form-input" maxlength="2" placeholder="規" />
+          </div>
+          <div>
+            <label class="field-label" for="fdBadgeColor">色</label>
+            <select id="fdBadgeColor" class="form-input">
+              <option value="#008fd5">青</option>
+              <option value="#d63031">赤</option>
+              <option value="#e67e22">橙</option>
+              <option value="#0d931f">緑</option>
+              <option value="#555555">灰</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTrainNo">列車番号</label>
+          <input type="text" id="fdTrainNo" class="form-input" placeholder="例：678M" />
+        </div>
+        <div>
+          <label class="field-label" for="fdCars">両数</label>
+          <input type="text" id="fdCars" class="form-input" placeholder="例：3 両" />
+        </div>
+      </div>
+
+      <div class="form-row-3">
+        <div>
+          <label class="field-label" for="fdMaxSpeed">最高速度</label>
+          <input type="text" id="fdMaxSpeed" class="form-input" placeholder="95" />
+        </div>
+        <div>
+          <label class="field-label" for="fdSpeedType">速度種別</label>
+          <input type="text" id="fdSpeedType" class="form-input" placeholder="停電Ａ１" />
+        </div>
+        <div>
+          <label class="field-label" for="fdTraction1">定数1行目</label>
+          <input type="text" id="fdTraction1" class="form-input" placeholder="701系" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fdTraction2">定数2行目</label>
+          <input type="text" id="fdTraction2" class="form-input" placeholder="1M2T" />
+        </div>
+        <div>
+          <label class="field-label" for="fdSubNote1">継走メモ1</label>
+          <input type="text" id="fdSubNote1" class="form-input" placeholder="(667Mから)" />
+        </div>
+      </div>
+
+      <div>
+        <label class="field-label" for="fdSubNote2">継走メモ2</label>
+        <input type="text" id="fdSubNote2" class="form-input" placeholder="(折返し乗継)" />
+      </div>
+
+      <div>
+        <label class="field-label" for="fdCaution">注意事項（下部バー表示）</label>
+        <textarea id="fdCaution" class="form-textarea" rows="4" placeholder="徐行区間、停車位置、ATS注意など"></textarea>
+      </div>
+
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnSaveDuty" class="btn-primary-green">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Station Edit -->
+  <div id="modalStation" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="stationModalTitle">
+    <div class="modal-hdr">
+      <h2 id="stationModalTitle">駅データを編集</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fsName">停車場名</label>
+          <input type="text" id="fsName" class="form-input" placeholder="例：新青森" />
+        </div>
+        <div>
+          <label class="field-label" for="fsPass">種別</label>
+          <select id="fsPass" class="form-input">
+            <option value="stop">停車</option>
+            <option value="pass">通過（↓赤字）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Arrival Time -->
+      <div class="form-group-box">
+        <div class="fgb-title">着時刻（空欄で非表示／通過時は「↓」）</div>
+        <div class="hms-row">
+          <input type="number" id="fsArrH" class="form-input hms" min="0" max="23" placeholder="時" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsArrM" class="form-input hms" min="0" max="59" placeholder="分" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsArrS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+        </div>
+        <div class="chk-row">
+          <label class="checkbox-inline"><input type="checkbox" id="fsArrShowHour" /><span>時を表示</span></label>
+          <label class="checkbox-inline"><input type="checkbox" id="fsArrParen" /><span>括弧表示 (18.00)</span></label>
+        </div>
+      </div>
+
+      <!-- Departure / Passing Time -->
+      <div class="form-group-box">
+        <div class="fgb-title">発（通）時刻</div>
+        <div class="hms-row">
+          <input type="number" id="fsDepH" class="form-input hms" min="0" max="23" placeholder="時" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsDepM" class="form-input hms" min="0" max="59" placeholder="分" inputmode="numeric" />
+          <span>:</span>
+          <input type="number" id="fsDepS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+        </div>
+        <div class="chk-row">
+          <label class="checkbox-inline"><input type="checkbox" id="fsDepShowHour" /><span>時を表示（例 18.23）</span></label>
+        </div>
+      </div>
+
+      <!-- Running Time -->
+      <div class="form-group-box">
+        <div class="fgb-title-row">
+          <span class="fgb-title">運転時分（次駅まで）</span>
+          <button type="button" id="btnCalcThisRun" class="mini-calc-btn">次駅から自動計算</button>
+        </div>
+        <div class="hms-row">
+          <input type="number" id="fsRunM" class="form-input hms" min="0" max="99" placeholder="分" inputmode="numeric" />
+          <span>分</span>
+          <input type="number" id="fsRunS" class="form-input hms" min="0" max="59" placeholder="秒" inputmode="numeric" />
+          <span>秒</span>
+        </div>
+      </div>
+
+      <div class="form-row-4">
+        <div>
+          <label class="field-label" for="fsArrTrack">着線</label>
+          <input type="text" id="fsArrTrack" class="form-input" placeholder="1" />
+        </div>
+        <div>
+          <label class="field-label" for="fsDepTrack">発線</label>
+          <input type="text" id="fsDepTrack" class="form-input" placeholder="1" />
+        </div>
+        <div>
+          <label class="field-label" for="fsSpdTop">制限上</label>
+          <input type="text" id="fsSpdTop" class="form-input" placeholder="60" />
+        </div>
+        <div>
+          <label class="field-label" for="fsSpdBot">制限下</label>
+          <input type="text" id="fsSpdBot" class="form-input" placeholder="60" />
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div>
+          <label class="field-label" for="fsNote">記事</label>
+          <input type="text" id="fsNote" class="form-input" placeholder="例：注意 / ATS" />
+        </div>
+        <div class="marker-edit-box">
+          <label class="checkbox-inline"><input type="checkbox" id="fsMarker" /><span>マーカー（青）</span></label>
+        </div>
+      </div>
+
+      <div class="modal-footer-btns wrap">
+        <button type="button" id="btnDeleteStationModal" class="btn-danger">削除</button>
+        <button type="button" id="btnInsertAfterStation" class="btn-outline">直後に追加</button>
+        <button type="button" id="btnSaveStation" class="btn-primary-green">保存する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Text Import -->
+  <div id="modalBulk" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal-hdr">
+      <h2 id="bulkModalTitle">テキストから一括入力</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <p class="helper-text">1行1駅で入力（カンマまたはタブ区切り）：<br/><code>停車場名, 着時刻, 発時刻, 通過(任意)</code></p>
+      <textarea id="bulkTextInput" class="form-textarea" rows="8" placeholder="青森, 18:00:00, 18:23:00&#10;滝内１, , 18:25:15, 通過&#10;新青森, 18:28:00, 18:31:00&#10;津軽新城, 18:33:30, 18:34:00"></textarea>
+      <label class="checkbox-inline">
+        <input type="checkbox" id="bulkReplace" checked />
+        <span>現在の行路の駅データを置き換える（外すと末尾に追加）</span>
+      </label>
+      <div class="modal-footer-btns">
+        <button type="button" class="btn-outline" data-close>キャンセル</button>
+        <button type="button" id="btnRunBulkImport" class="btn-primary-green">取り込む</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Import Choice -->
+  <div id="modalImportChoice" class="modal-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="importChoiceTitle">
+    <div class="modal-hdr">
+      <h2 id="importChoiceTitle">JSON読み込み方法</h2>
+      <button type="button" class="modal-close" data-close>閉じる</button>
+    </div>
+    <div class="modal-body form-stack">
+      <p id="importPreviewText" class="helper-text"></p>
+      <div class="menu-list">
+        <button type="button" id="btnImportAppend" class="menu-item">
+          <span class="mi-title">既存の行路に追加</span>
+          <span class="mi-desc">今あるデータを消さずに追加します（おすすめ）</span>
+        </button>
+        <button type="button" id="btnImportOverwrite" class="menu-item danger">
+          <span class="mi-title">全データを上書き置換</span>
+          <span class="mi-desc">現在の保存内容をすべて置き換えます</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

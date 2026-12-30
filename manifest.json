@@ -1,0 +1,25 @@
+{
+  "name": "CAST風 鉄道ゲーム電子時刻表",
+  "short_name": "ゲーム時刻表",
+  "description": "乗務員シミュレーター・Rail World向け、手動時刻同期・オフライン対応のCAST風電子時刻表アプリ",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d931f",
+  "theme_color": "#0d931f",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
